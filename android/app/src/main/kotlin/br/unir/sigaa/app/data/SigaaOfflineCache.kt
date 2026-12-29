@@ -53,17 +53,32 @@ class SigaaOfflineCache(context: Context) {
     }
     private val cacheFile = File(context.filesDir, "sigaa_offline_cache.json")
 
+    @Volatile
+    private var memoryCache: OfflineAppSnapshot? = null
+
     fun load(): OfflineAppSnapshot {
-        if (!cacheFile.exists()) return OfflineAppSnapshot()
-        return runCatching {
-            json.decodeFromString<OfflineAppSnapshot>(cacheFile.readText())
-        }.getOrDefault(OfflineAppSnapshot())
+        memoryCache?.let { return it }
+        synchronized(this) {
+            memoryCache?.let { return it }
+            val loaded = if (!cacheFile.exists()) {
+                OfflineAppSnapshot()
+            } else {
+                runCatching {
+                    json.decodeFromString<OfflineAppSnapshot>(cacheFile.readText())
+                }.getOrDefault(OfflineAppSnapshot())
+            }
+            memoryCache = loaded
+            return loaded
+        }
     }
 
     fun update(transform: (OfflineAppSnapshot) -> OfflineAppSnapshot) {
-        runCatching {
-            val next = transform(load()).copy(lastSyncedMillis = System.currentTimeMillis())
-            cacheFile.writeText(json.encodeToString(next))
+        synchronized(this) {
+            runCatching {
+                val next = transform(load()).copy(lastSyncedMillis = System.currentTimeMillis())
+                memoryCache = next
+                cacheFile.writeText(json.encodeToString(next))
+            }
         }
     }
 
@@ -77,7 +92,10 @@ class SigaaOfflineCache(context: Context) {
     }
 
     fun clear() {
-        runCatching { if (cacheFile.exists()) cacheFile.delete() }
+        synchronized(this) {
+            memoryCache = OfflineAppSnapshot()
+            runCatching { if (cacheFile.exists()) cacheFile.delete() }
+        }
     }
 
     fun sizeBytes(): Long = if (cacheFile.exists()) cacheFile.length() else 0L

@@ -35,7 +35,20 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
     private val offlineCache = SigaaOfflineCache(application)
     private val diskAvatarCache = DiskAvatarCache(application)
     private val offlineDownloadsRepo = OfflineDownloadsRepository(application)
+    private val officialDocsCache = OfficialDocumentsCache(application)
     private var pendingColdStartDeepLink: DeepLinkEvent? = null
+    @Volatile
+    private var lastFeedSyncMillis: Long = 0L
+    private val activeUserLoads = java.util.concurrent.atomic.AtomicInteger(0)
+
+    private inline suspend fun <T> withUserPriority(block: suspend () -> T): T {
+        activeUserLoads.incrementAndGet()
+        return try {
+            block()
+        } finally {
+            activeUserLoads.decrementAndGet()
+        }
+    }
 
     private val initialCache = offlineCache.load()
     private val canAutoLoginOnStart: Boolean =
@@ -66,6 +79,9 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
             homeShowClassNow = prefs.homeShowClassNow,
             homeShowScheduleCard = prefs.homeShowScheduleCard,
             homeShowHighlightsCard = prefs.homeShowHighlightsCard,
+            complementaryGoalHours = prefs.complementaryGoalHours,
+            recentGlobalSearches = prefs.recentGlobalSearches,
+            cachedOfficialDocs = officialDocsCache.loadAll(),
             notificationsEnabled = prefs.notificationsEnabled,
             syncIntervalMinutes = prefs.syncIntervalMinutes,
             notifyTasks = prefs.notifyTasks,
@@ -257,14 +273,33 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
 
     fun clearOfflineCache() {
         offlineCache.clear()
+        officialDocsCache.clear()
         imageCache.clear()
         diskAvatarCache.clear()
         _uiState.update {
             it.copy(
                 lastSyncedMillis = 0L,
-                snackbarMessage = "Cache offline e fotos locais limpos com sucesso.",
+                cachedOfficialDocs = emptyMap(),
+                snackbarMessage = "Cache offline, PDFs e fotos locais limpos com sucesso.",
             )
         }
+    }
+
+    // --- 2.5: Histórico de Buscas Recentes (Busca Global) ---
+
+    fun recordRecentGlobalSearch(query: String) {
+        val updated = prefs.addRecentGlobalSearch(query)
+        _uiState.update { it.copy(recentGlobalSearches = updated) }
+    }
+
+    fun removeRecentGlobalSearch(query: String) {
+        val updated = prefs.removeRecentGlobalSearch(query)
+        _uiState.update { it.copy(recentGlobalSearches = updated) }
+    }
+
+    fun clearRecentGlobalSearches() {
+        val updated = prefs.clearRecentGlobalSearches()
+        _uiState.update { it.copy(recentGlobalSearches = updated) }
     }
 
     // --- Deep Link Handler (ao tocar em uma notificação) ---
@@ -704,7 +739,7 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingCourses = true, coursesError = null) }
             try {
-                val courses = sdk.getAllCourses()
+                val courses = withUserPriority { sdk.getAllCourses() }
                 persistActiveSessionToken()
                 offlineCache.update { it.copy(courses = courses) }
                 SigaaTodayWidgetProvider.refreshAll(getApplication())
@@ -720,7 +755,7 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
                 if (_uiState.value.profile?.photoUrl.isNullOrBlank() && courses.isNotEmpty()) {
                     resolveUserPhotoFromAnyCourse(courses)
                 }
-                syncCurrentCoursesFeed(courses)
+                syncCurrentCoursesFeed(courses, force = false)
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -736,17 +771,38 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
     /**
      * Sincroniza silenciosamente tarefas, provas, questionários e notícias mais recentes
      * das disciplinas atuais (`isCurrent`) para alimentar a aba Atividades e a Tela Inicial.
+     *
+     * Otimização de velocidade:
+     * - Cede prioridade imediatamente sempre que o usuário abre uma turma/módulo (`activeUserLoads > 0`);
+     * - Grava tarefas, provas e notícias no `offlineCache` da turma para abertura instantânea (0ms);
+     * - Aplica cooldown de 10 minutos quando chamado automaticamente (`force = false`).
      */
-    fun syncCurrentCoursesFeed(coursesOverride: List<CourseSummary>? = null) {
+    fun syncCurrentCoursesFeed(coursesOverride: List<CourseSummary>? = null, force: Boolean = true) {
         val currentCourses = (coursesOverride ?: _uiState.value.courses).filter { it.isCurrent }.take(6)
         if (currentCourses.isEmpty() || _uiState.value.isOfflineMode) return
+        val now = System.currentTimeMillis()
+        if (!force && lastFeedSyncMillis > 0L && (now - lastFeedSyncMillis) < 10L * 60_000L && _uiState.value.sigaaActivitiesFeed.isNotEmpty()) {
+            return
+        }
         viewModelScope.launch {
+            if (!force) {
+                // Dá prioridade para o boletim e para a navegação imediata do usuário após o login
+                kotlinx.coroutines.delay(900L)
+            }
             _uiState.update { it.copy(isSyncingActivitiesFeed = true) }
             val feedItems = mutableListOf<SigaaActivityFeedItem>()
             val recentNews = mutableListOf<RecentCourseNewsItem>()
             val dateRegex = Regex("""(\d{2}/\d{2}/\d{4})""")
             val sdf = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.forLanguageTag("pt-BR"))
             val todayMs = System.currentTimeMillis()
+
+            suspend fun yieldIfUserIsLoading() {
+                var waited = 0
+                while (activeUserLoads.get() > 0 && waited < 40) {
+                    kotlinx.coroutines.delay(250L)
+                    waited++
+                }
+            }
 
             fun countdownFor(rawDate: String): Pair<String, Boolean> {
                 val matches = dateRegex.findAll(rawDate).map { it.value }.toList()
@@ -763,8 +819,14 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
             }
 
             currentCourses.forEach { course ->
+                yieldIfUserIsLoading()
+                var fetchedTasks: List<CourseTask>? = null
+                var fetchedExams: List<CourseExam>? = null
+                var fetchedNews: List<CourseNewsItem>? = null
+
                 runCatching {
                     val tasks = sdk.getCourseTasks(course.frontEndIdTurma)
+                    fetchedTasks = tasks
                     tasks.forEach { t ->
                         val (cd, urgent) = countdownFor(t.deliveryPeriod)
                         val submitted = t.isGraded || t.canViewSubmission || t.submissionsCount > 0
@@ -783,8 +845,10 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
                         )
                     }
                 }
+                yieldIfUserIsLoading()
                 runCatching {
                     val exams = sdk.getCourseExams(course.frontEndIdTurma)
+                    fetchedExams = exams
                     exams.forEachIndexed { idx, ex ->
                         val (cd, urgent) = countdownFor(ex.date)
                         feedItems.add(
@@ -801,10 +865,21 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
                         )
                     }
                 }
+                yieldIfUserIsLoading()
                 runCatching {
                     val news = sdk.getCourseNews(course.frontEndIdTurma)
+                    fetchedNews = news
                     news.firstOrNull()?.let { latest ->
                         recentNews.add(RecentCourseNewsItem(course = course, news = latest))
+                    }
+                }
+                if (fetchedTasks != null || fetchedExams != null || fetchedNews != null) {
+                    offlineCache.updateCourse(course.frontEndIdTurma) { prev ->
+                        prev.copy(
+                            tasks = fetchedTasks?.takeIf { it.isNotEmpty() } ?: prev.tasks ?: fetchedTasks,
+                            exams = fetchedExams?.takeIf { it.isNotEmpty() } ?: prev.exams ?: fetchedExams,
+                            news = fetchedNews?.takeIf { it.isNotEmpty() } ?: prev.news ?: fetchedNews,
+                        )
                     }
                 }
             }
@@ -814,6 +889,7 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
                     .thenByDescending { it.isUrgent }
                     .thenByDescending { it.canSubmitDirectly }
             )
+            lastFeedSyncMillis = System.currentTimeMillis()
             _uiState.update {
                 it.copy(
                     sigaaActivitiesFeed = sortedFeed,
@@ -865,7 +941,7 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingGrades = true, gradesError = null) }
             try {
-                val report = sdk.getGradesReport()
+                val report = withUserPriority { sdk.getGradesReport() }
                 offlineCache.update { it.copy(gradesReport = report) }
                 _uiState.update {
                     it.copy(
@@ -1193,27 +1269,69 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun downloadEnrollmentCertificatePdf() =
-        downloadOfficialDocument("Declaração de Vínculo") { sdk.downloadEnrollmentCertificatePdf() }
+        downloadOfficialDocument(OfficialDocumentKey.ENROLLMENT_CERT, "Declaração de Vínculo") { sdk.downloadEnrollmentCertificatePdf() }
 
     fun downloadAcademicTranscriptPdf() =
-        downloadOfficialDocument("Histórico Acadêmico") { sdk.downloadAcademicTranscriptPdf() }
+        downloadOfficialDocument(OfficialDocumentKey.TRANSCRIPT, "Histórico Acadêmico") { sdk.downloadAcademicTranscriptPdf() }
 
     fun downloadEnrollmentProof() =
-        downloadOfficialDocument("Atestado de Matrícula") { sdk.downloadEnrollmentProof() }
+        downloadOfficialDocument(OfficialDocumentKey.ENROLLMENT_PROOF, "Atestado de Matrícula") { sdk.downloadEnrollmentProof() }
 
-    private fun downloadOfficialDocument(label: String, fetcher: suspend () -> DownloadedFile) {
+    fun openCachedOfficialDocument(info: CachedOfficialDocumentInfo) {
+        val file = info.file()
+        if (!file.exists() || file.length() <= 0L) {
+            _uiState.update {
+                it.copy(
+                    cachedOfficialDocs = officialDocsCache.loadAll(),
+                    snackbarMessage = "Cópia offline não encontrada. Toque em atualizar para emitir novamente.",
+                )
+            }
+            return
+        }
+        val lower = info.fileName.lowercase()
+        val isPdf = lower.endsWith(".pdf") || info.mimeType.contains("pdf", ignoreCase = true)
+        if (isPdf) {
+            _uiState.update {
+                it.copy(
+                    openedPdf = OpenedPdfState(
+                        file = file,
+                        title = info.title.ifBlank { info.fileName },
+                        mimeType = "application/pdf",
+                    ),
+                )
+            }
+        } else {
+            if (!openFileExternally(file, info.mimeType)) {
+                _uiState.update { it.copy(snackbarMessage = "Nenhum aplicativo encontrado para abrir ${info.fileName}.") }
+            }
+        }
+    }
+
+    private fun downloadOfficialDocument(
+        docKey: OfficialDocumentKey,
+        label: String,
+        fetcher: suspend () -> DownloadedFile,
+    ) {
         viewModelScope.launch {
             _uiState.update {
                 it.copy(isDownloadingDocument = true, snackbarMessage = "Emitindo $label no SIGAA...")
             }
             try {
-                val file = fetcher()
+                val file = withUserPriority { fetcher() }
+                val safeName = file.fileName.ifBlank { docKey.defaultFileName }
+                val safeMime = file.mimeType.ifBlank { "application/pdf" }
                 withContext(Dispatchers.IO) {
+                    officialDocsCache.save(
+                        docKey = docKey,
+                        fileName = safeName,
+                        mimeType = safeMime,
+                        bytes = file.bytes,
+                    )
                     offlineDownloadsRepo.registerFile(
                         courseCode = "DOCUMENTOS",
                         courseName = "Documentos Oficiais UNIR",
-                        fileName = file.fileName.ifBlank { "${label.replace(" ", "_")}.pdf" },
-                        mimeType = file.mimeType.ifBlank { "application/pdf" },
+                        fileName = safeName,
+                        mimeType = safeMime,
                         bytes = file.bytes,
                     )
                 }
@@ -1221,6 +1339,7 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
                     it.copy(
                         isDownloadingDocument = false,
                         offlineDownloads = offlineDownloadsRepo.loadAll(),
+                        cachedOfficialDocs = officialDocsCache.loadAll(),
                     )
                 }
                 saveAndPresentFile(file, displayTitle = label, downloadOnly = false)
@@ -1300,8 +1419,15 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             updatePortal { it.copy(isLoading = true, error = null) }
             try {
-                val loans = sdk.getLibraryLoans()
-                updatePortal { it.copy(isLoading = false, libraryLoans = loans) }
+                val loans = withUserPriority { sdk.getLibraryLoans() }
+                val branches = runCatching { withUserPriority { sdk.getLibraryBranches() } }.getOrDefault(emptyList())
+                updatePortal {
+                    it.copy(
+                        isLoading = false,
+                        libraryLoans = loans,
+                        libraryBranches = branches.ifEmpty { it.libraryBranches },
+                    )
+                }
             } catch (e: Exception) {
                 updatePortal { it.copy(isLoading = false, error = e.message ?: "Erro ao consultar empréstimos.") }
             }
@@ -1313,7 +1439,7 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
             updatePortal { it.copy(isActionBusy = true) }
             _uiState.update { it.copy(snackbarMessage = "Renovando empréstimos na Biblioteca...") }
             try {
-                val res = sdk.renewLibraryLoans()
+                val res = withUserPriority { sdk.renewLibraryLoans() }
                 updatePortal { it.copy(isActionBusy = false) }
                 _uiState.update { it.copy(snackbarMessage = res.message) }
                 loadLibraryLoans()
@@ -1324,16 +1450,61 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun searchLibraryCatalog(query: String) {
-        if (query.isBlank()) return
+    fun searchLibraryCatalog(query: String, libraryId: String = "") {
+        val clean = query.trim()
+        if (clean.isBlank()) return
         viewModelScope.launch {
-            updatePortal { it.copy(isLoading = true, error = null) }
+            updatePortal { it.copy(isSearchingLibrary = true, hasSearchedLibrary = true, error = null) }
             try {
-                val results = sdk.searchLibraryCatalog(query)
-                updatePortal { it.copy(isLoading = false, librarySearchResults = results) }
+                val results = withUserPriority { sdk.searchLibraryCatalog(clean, libraryId) }
+                val branches = runCatching { sdk.getLibraryBranches() }.getOrDefault(emptyList())
+                updatePortal {
+                    it.copy(
+                        isSearchingLibrary = false,
+                        librarySearchResults = results,
+                        libraryBranches = branches.ifEmpty { it.libraryBranches },
+                    )
+                }
             } catch (e: Exception) {
-                updatePortal { it.copy(isLoading = false, error = e.message ?: "Erro na pesquisa do acervo.") }
+                updatePortal { it.copy(isSearchingLibrary = false) }
+                _uiState.update { it.copy(snackbarMessage = "Erro na pesquisa do acervo: ${e.message}") }
             }
+        }
+    }
+
+    fun openLibraryBookCopies(book: LibrarySearchResult) {
+        viewModelScope.launch {
+            updatePortal {
+                it.copy(
+                    openedLibraryBook = book,
+                    openedLibraryBookCopies = emptyList(),
+                    isLoadingLibraryBookCopies = true,
+                )
+            }
+            try {
+                val copies = withUserPriority {
+                    sdk.getLibraryBookCopies(idTitulo = book.idTitulo, fallbackQuery = book.title)
+                }
+                updatePortal {
+                    it.copy(
+                        openedLibraryBookCopies = copies,
+                        isLoadingLibraryBookCopies = false,
+                    )
+                }
+            } catch (e: Exception) {
+                updatePortal { it.copy(isLoadingLibraryBookCopies = false) }
+                _uiState.update { it.copy(snackbarMessage = "Erro ao consultar exemplares: ${e.message}") }
+            }
+        }
+    }
+
+    fun dismissLibraryBookCopies() {
+        updatePortal {
+            it.copy(
+                openedLibraryBook = null,
+                openedLibraryBookCopies = emptyList(),
+                isLoadingLibraryBookCopies = false,
+            )
         }
     }
 
@@ -1443,8 +1614,38 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
 
     // --- Turma Virtual ---
 
+    private var courseEntryJob: kotlinx.coroutines.Job? = null
+    private var courseSectionJob: kotlinx.coroutines.Job? = null
+
+    private fun updateDetailForCourse(courseId: String, transform: (CourseDetailUiState) -> CourseDetailUiState) {
+        _uiState.update { state ->
+            val current = state.activeCourseDetail
+            if (current != null && current.course.frontEndIdTurma == courseId) {
+                state.copy(activeCourseDetail = transform(current))
+            } else {
+                state
+            }
+        }
+    }
+
     fun openCourse(course: CourseSummary, initialSection: CourseSection = CourseSection.PRINCIPAL) {
-        val cached = offlineCache.load().courseDetails[course.frontEndIdTurma]
+        courseEntryJob?.cancel()
+        courseSectionJob?.cancel()
+        val rawCached = offlineCache.load().courseDetails[course.frontEndIdTurma]
+        val cachedTitle = rawCached?.home?.courseTitle.orEmpty()
+        val isCachePolluted = rawCached != null &&
+            course.code.isNotBlank() &&
+            cachedTitle.isNotBlank() &&
+            !cachedTitle.contains(course.code, ignoreCase = true)
+        val cached = if (isCachePolluted) {
+            offlineCache.updateCourse(course.frontEndIdTurma) {
+                br.unir.sigaa.app.data.OfflineCourseSnapshot()
+            }
+            null
+        } else {
+            rawCached
+        }
+        val courseId = course.frontEndIdTurma
         _uiState.update {
             it.copy(
                 activeCourseDetail = CourseDetailUiState(
@@ -1466,16 +1667,27 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         }
         if (_uiState.value.isOfflineMode) return
 
-        viewModelScope.launch {
+        courseEntryJob = viewModelScope.launch {
             try {
-                val home = sdk.enterCourse(course.frontEndIdTurma)
-                offlineCache.updateCourse(course.frontEndIdTurma) { it.copy(home = home) }
-                updateDetail { it.copy(isLoading = false, home = home, error = null) }
-                if (initialSection != CourseSection.PRINCIPAL) {
+                val home = withUserPriority { sdk.enterCourse(courseId) }
+                offlineCache.updateCourse(courseId) { it.copy(home = home) }
+                updateDetailForCourse(courseId) {
+                    it.copy(
+                        isLoading = false,
+                        home = home,
+                        error = null,
+                        liveFetchedSections = it.liveFetchedSections + CourseSection.PRINCIPAL,
+                    )
+                }
+                if (initialSection != CourseSection.PRINCIPAL &&
+                    _uiState.value.activeCourseDetail?.course?.frontEndIdTurma == courseId
+                ) {
                     selectCourseSection(initialSection, forceRefresh = true)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                updateDetail {
+                updateDetailForCourse(courseId) {
                     it.copy(
                         isLoading = false,
                         error = if (it.home == null) (e.message ?: "Erro ao abrir Turma Virtual.") else null,
@@ -1486,11 +1698,14 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun closeCourse() {
+        courseEntryJob?.cancel()
+        courseSectionJob?.cancel()
         _uiState.update { it.copy(activeCourseDetail = null) }
     }
 
     fun selectCourseSection(section: CourseSection, forceRefresh: Boolean = false) {
         val current = _uiState.value.activeCourseDetail ?: return
+        val courseId = current.course.frontEndIdTurma
         _uiState.update {
             it.copy(
                 activeCourseDetail = current.copy(
@@ -1500,10 +1715,11 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
                     openedTaskSubmission = null,
                     openedContent = null,
                     openedPoll = null,
+                    openedReferenceDetail = null,
                 )
             )
         }
-        val alreadyLoaded = when (section) {
+        val alreadyLoadedLive = section in current.liveFetchedSections && when (section) {
             CourseSection.PRINCIPAL -> current.home != null
             CourseSection.NOTICIAS -> current.news != null
             CourseSection.NOTAS -> current.grades != null
@@ -1517,86 +1733,229 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
             CourseSection.PARTICIPANTES -> current.participants != null
             CourseSection.ESTATISTICAS -> current.statistics != null && current.timeline != null
         }
-        if ((alreadyLoaded && !forceRefresh) || _uiState.value.isOfflineMode) return
+        if ((alreadyLoadedLive && !forceRefresh) || _uiState.value.isOfflineMode) return
 
-        val courseId = current.course.frontEndIdTurma
-        viewModelScope.launch {
-            updateDetail { it.copy(isLoading = true, error = null) }
+        courseSectionJob?.cancel()
+        courseSectionJob = viewModelScope.launch {
+            updateDetailForCourse(courseId) { it.copy(isLoading = true, error = null) }
+            withUserPriority {
             try {
                 when (section) {
                     CourseSection.PRINCIPAL -> {
                         val home = sdk.getCourseHome(courseId)
                         offlineCache.updateCourse(courseId) { it.copy(home = home) }
-                        updateDetail { it.copy(isLoading = false, home = home) }
+                        updateDetailForCourse(courseId) { it.copy(isLoading = false, home = home, liveFetchedSections = it.liveFetchedSections + section) }
                     }
                     CourseSection.NOTICIAS -> {
                         val news = sdk.getCourseNews(courseId)
                         offlineCache.updateCourse(courseId) { it.copy(news = news) }
-                        updateDetail { it.copy(isLoading = false, news = news) }
+                        updateDetailForCourse(courseId) { it.copy(isLoading = false, news = news, liveFetchedSections = it.liveFetchedSections + section) }
                     }
                     CourseSection.NOTAS -> {
                         val grades = sdk.getCourseGrades(courseId)
                         offlineCache.updateCourse(courseId) { it.copy(grades = grades) }
-                        updateDetail { it.copy(isLoading = false, grades = grades) }
+                        updateDetailForCourse(courseId) { it.copy(isLoading = false, grades = grades, liveFetchedSections = it.liveFetchedSections + section) }
                     }
                     CourseSection.FREQUENCIA -> {
                         val attendance = sdk.getCourseAttendance(courseId)
                         offlineCache.updateCourse(courseId) { it.copy(attendance = attendance) }
-                        updateDetail { it.copy(isLoading = false, attendance = attendance) }
+                        updateDetailForCourse(courseId) { it.copy(isLoading = false, attendance = attendance, liveFetchedSections = it.liveFetchedSections + section) }
                     }
                     CourseSection.MATERIAIS -> {
-                        val files = sdk.getCourseFiles(courseId)
-                        val refs = sdk.getCourseReferences(courseId)
-                        val contents = sdk.getCourseContents(courseId)
-                        val videos = sdk.getCourseVideos(courseId)
-                        offlineCache.updateCourse(courseId) { it.copy(files = files, references = refs) }
-                        updateDetail {
-                            it.copy(isLoading = false, files = files, references = refs, contents = contents, videos = videos)
+                        val files = runCatching { sdk.getCourseFiles(courseId) }.getOrNull()
+                        val refs = runCatching { sdk.getCourseReferences(courseId) }.getOrDefault(emptyList())
+                        val contents = runCatching { sdk.getCourseContents(courseId) }.getOrDefault(emptyList())
+                        val videos = runCatching { sdk.getCourseVideos(courseId) }.getOrDefault(emptyList())
+                        offlineCache.updateCourse(courseId) {
+                            it.copy(
+                                files = files ?: it.files,
+                                references = refs.ifEmpty { it.references ?: emptyList() },
+                            )
+                        }
+                        updateDetailForCourse(courseId) {
+                            it.copy(
+                                isLoading = false,
+                                files = files ?: it.files ?: CourseFilesResult(emptyList()),
+                                references = refs,
+                                contents = contents,
+                                videos = videos,
+                                liveFetchedSections = it.liveFetchedSections + section,
+                            )
                         }
                     }
                     CourseSection.ATIVIDADES -> {
-                        val tasks = sdk.getCourseTasks(courseId)
-                        val exams = sdk.getCourseExams(courseId)
-                        val polls = sdk.getCoursePolls(courseId)
-                        val quizzes = sdk.getCourseQuizzes(courseId)
+                        // Cada sub-seção roda protegida por runCatching para que a ausência de
+                        // Enquetes ou Questionários na turma NUNCA impeça a exibição das Tarefas!
+                        val tasks = runCatching { sdk.getCourseTasks(courseId) }.getOrElse { emptyList() }
+                        val exams = runCatching { sdk.getCourseExams(courseId) }.getOrDefault(emptyList())
+                        val polls = runCatching { sdk.getCoursePolls(courseId) }.getOrDefault(emptyList())
+                        val quizzes = runCatching { sdk.getCourseQuizzes(courseId) }.getOrDefault(emptyList())
                         offlineCache.updateCourse(courseId) { it.copy(tasks = tasks, exams = exams) }
-                        updateDetail {
-                            it.copy(isLoading = false, tasks = tasks, exams = exams, polls = polls, quizzes = quizzes)
+                        updateDetailForCourse(courseId) {
+                            it.copy(
+                                isLoading = false,
+                                tasks = tasks,
+                                exams = exams,
+                                polls = polls,
+                                quizzes = quizzes,
+                                liveFetchedSections = it.liveFetchedSections + section,
+                            )
                         }
                     }
                     CourseSection.FORUNS -> {
                         val forums = sdk.getCourseForums(courseId)
-                        updateDetail { it.copy(isLoading = false, forums = forums) }
+                        updateDetailForCourse(courseId) { it.copy(isLoading = false, forums = forums, liveFetchedSections = it.liveFetchedSections + section) }
                     }
                     CourseSection.PLANO_CURSO -> {
                         val syllabus = sdk.getCourseSyllabus(courseId)
                         offlineCache.updateCourse(courseId) { it.copy(syllabus = syllabus) }
-                        updateDetail { it.copy(isLoading = false, syllabus = syllabus) }
+                        updateDetailForCourse(courseId) { it.copy(isLoading = false, syllabus = syllabus, liveFetchedSections = it.liveFetchedSections + section) }
                     }
                     CourseSection.PROGRAMA -> {
                         val program = sdk.getCourseProgram(courseId)
-                        updateDetail { it.copy(isLoading = false, program = program) }
+                        updateDetailForCourse(courseId) { it.copy(isLoading = false, program = program, liveFetchedSections = it.liveFetchedSections + section) }
                     }
                     CourseSection.GRUPO -> {
                         val group = sdk.getCourseGroup(courseId)
-                        updateDetail { it.copy(isLoading = false, group = group) }
+                        updateDetailForCourse(courseId) { it.copy(isLoading = false, group = group, liveFetchedSections = it.liveFetchedSections + section) }
                     }
                     CourseSection.PARTICIPANTES -> {
                         val participants = sdk.getCourseParticipants(courseId)
                         offlineCache.updateCourse(courseId) { it.copy(participants = participants) }
                         syncUserPhotoFromParticipants(participants)
-                        updateDetail { it.copy(isLoading = false, participants = participants) }
+                        updateDetailForCourse(courseId) { it.copy(isLoading = false, participants = participants, liveFetchedSections = it.liveFetchedSections + section) }
                     }
                     CourseSection.ESTATISTICAS -> {
-                        val stats = sdk.getCourseStatistics(courseId)
+                        val stats = runCatching { sdk.getCourseStatistics(courseId) }.getOrNull()
                         val start = _uiState.value.activeCourseDetail?.timelineStartDate.orEmpty()
                         val end = _uiState.value.activeCourseDetail?.timelineEndDate.orEmpty()
-                        val timeline = sdk.getCourseTimeline(courseId, start, end)
-                        updateDetail { it.copy(isLoading = false, statistics = stats, timeline = timeline) }
+                        val timeline = runCatching { sdk.getCourseTimeline(courseId, start, end) }.getOrDefault(emptyList())
+                        updateDetailForCourse(courseId) {
+                            it.copy(
+                                isLoading = false,
+                                statistics = stats ?: it.statistics,
+                                timeline = timeline,
+                                liveFetchedSections = it.liveFetchedSections + section,
+                            )
+                        }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                updateDetail { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar seção.") }
+                updateDetailForCourse(courseId) { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar seção.") }
+            }
+            }
+        }
+    }
+
+    fun openCourseReferenceDetail(ref: CourseReference) {
+        val courseId = _uiState.value.activeCourseDetail?.course?.frontEndIdTurma ?: return
+        viewModelScope.launch {
+            updateDetail { it.copy(isLoadingReferenceDetail = true, openedReferenceDetail = null) }
+            try {
+                var detail = if (ref.id.isNotBlank()) {
+                    runCatching { withUserPriority { sdk.getCourseReferenceDetail(courseId, ref.id) } }.getOrNull()
+                } else null
+
+                if (detail == null) {
+                    detail = CourseReferenceDetail(
+                        id = ref.id,
+                        description = ref.name,
+                        type = ref.type,
+                        url = ref.url,
+                    )
+                }
+
+                // Fallback inteligente: se for livro sem exemplares vinculados diretamente no AVA,
+                // pesquisa automaticamente no acervo oficial da UNIR (buscaInternaAcervo.jsf)!
+                val isBook = "livro" in ref.type.lowercase() || "obra" in ref.type.lowercase() || "livro" in detail.type.lowercase()
+                if (detail.copies.isEmpty() && isBook && ref.name.isNotBlank()) {
+                    val searchQuery = detail.bookTitle.ifBlank { ref.name }
+                        .replace(Regex("""\([^)]*\)"""), " ")
+                        .replace(Regex("""\s+"""), " ")
+                        .trim()
+                        .take(65)
+                    val hits = runCatching { withUserPriority { sdk.searchLibraryCatalog(searchQuery) } }.getOrDefault(emptyList())
+                    val firstHit = hits.firstOrNull { it.idTitulo.isNotBlank() }
+                    if (firstHit != null) {
+                        val fallbackCopies = runCatching {
+                            withUserPriority { sdk.getLibraryBookCopies(firstHit.idTitulo, searchQuery) }
+                        }.getOrDefault(emptyList())
+                        detail = detail.copy(
+                            bookTitle = detail.bookTitle.ifBlank { firstHit.title },
+                            bookAuthor = detail.bookAuthor.ifBlank { firstHit.author },
+                            bookEdition = detail.bookEdition.ifBlank { firstHit.edition },
+                            bookYear = detail.bookYear.ifBlank { firstHit.year },
+                            copies = fallbackCopies,
+                        )
+                    }
+                }
+                updateDetail { it.copy(isLoadingReferenceDetail = false, openedReferenceDetail = detail) }
+            } catch (e: Exception) {
+                updateDetail { it.copy(isLoadingReferenceDetail = false) }
+                _uiState.update { it.copy(snackbarMessage = "Erro ao consultar referência: ${e.message}") }
+            }
+        }
+    }
+
+    fun dismissCourseReferenceDetail() = updateDetail { it.copy(openedReferenceDetail = null) }
+
+    /**
+     * Pré-visualiza um arquivo local selecionado pelo usuário (PDF ou imagem) antes de enviar
+     * ao SIGAA (em Atividades Complementares ou Envio de Tarefa).
+     */
+    fun previewLocalUri(uri: Uri, fallbackTitle: String = "Arquivo selecionado") {
+        viewModelScope.launch {
+            runCatching {
+                val (name, bytes, mime) = withContext(Dispatchers.IO) { readUriFile(uri) }
+                if (bytes == null || bytes.isEmpty()) error("Não foi possível ler o arquivo selecionado.")
+                val displayName = name?.takeIf { it.isNotBlank() } ?: fallbackTitle
+                val lower = displayName.lowercase()
+                val isPdf = lower.endsWith(".pdf") || mime.contains("pdf", ignoreCase = true) ||
+                    (bytes.size >= 4 && bytes[0] == '%'.code.toByte() && bytes[1] == 'P'.code.toByte() && bytes[2] == 'D'.code.toByte() && bytes[3] == 'F'.code.toByte())
+                val isImage = mime.startsWith("image/", ignoreCase = true) ||
+                    lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp")
+                when {
+                    isPdf -> {
+                        val tempFile = withContext(Dispatchers.IO) {
+                            val dir = File(getApplication<Application>().cacheDir, "local_previews").apply { mkdirs() }
+                            File(dir, "preview_${System.currentTimeMillis()}.pdf").apply { writeBytes(bytes) }
+                        }
+                        _uiState.update {
+                            it.copy(
+                                openedPdf = OpenedPdfState(
+                                    file = tempFile,
+                                    title = displayName,
+                                    mimeType = "application/pdf",
+                                ),
+                            )
+                        }
+                    }
+                    isImage -> {
+                        _uiState.update {
+                            it.copy(
+                                openedImage = OpenedImageState(
+                                    title = displayName,
+                                    fileName = displayName,
+                                    bytes = bytes,
+                                    mimeType = mime.ifBlank { "image/jpeg" },
+                                ),
+                            )
+                        }
+                    }
+                    else -> {
+                        val tempFile = withContext(Dispatchers.IO) {
+                            val dir = File(getApplication<Application>().cacheDir, "local_previews").apply { mkdirs() }
+                            File(dir, displayName.replace(Regex("""[^\w.\-]"""), "_")).apply { writeBytes(bytes) }
+                        }
+                        if (!openFileExternally(tempFile, mime)) {
+                            _uiState.update { it.copy(snackbarMessage = "Nenhum app instalado para abrir $displayName.") }
+                        }
+                    }
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(snackbarMessage = "Erro ao visualizar arquivo: ${err.message}") }
             }
         }
     }
@@ -1985,7 +2344,7 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
             try {
                 seedKnownNamesFromCache()
                 if (folder == MailboxFolder.INBOX && page == 0) {
-                    val (combined, resolvedMap) = sdk.getMailboxConversationMessages(knownUserNames.toMap())
+                    val (combined, resolvedMap) = withUserPriority { sdk.getMailboxConversationMessages(knownUserNames.toMap()) }
                     knownUserNames.putAll(resolvedMap)
                     val inboxOnly = combined.filterNot { it.isSentByMe }
                     val sentOnly = combined.filter { it.isSentByMe }
@@ -2000,7 +2359,7 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
                         )
                     }
                 } else {
-                    val res = sdk.getMailboxPage(folder, page)
+                    val res = withUserPriority { sdk.getMailboxPage(folder, page) }
                     val enriched = res.messages.map { msg ->
                         val login = msg.senderLogin.ifBlank { msg.sender.substringBefore("/").substringBefore("(").trim() }
                         val resolved = knownUserNames[login]
@@ -2456,7 +2815,7 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             updatePortal { it.copy(isLoadingEnrollment = true, error = null) }
             try {
-                var online = runCatching { sdk.getEnrollmentOnlineState() }.getOrNull()
+                var online = withUserPriority { runCatching { sdk.getEnrollmentOnlineState() }.getOrNull() }
                     ?: EnrollmentOnlineState(
                         isOpen = false,
                         statusMessage = "Não está no período oficial de matrículas on-line no momento.",
@@ -2721,13 +3080,19 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    // --- v3.0: Atividades Complementares ---
+    // --- Atividades Curriculares Complementares (ACC) ---
+
+    fun setComplementaryGoalHours(hours: Int) {
+        val safe = hours.coerceIn(20, 600)
+        prefs.complementaryGoalHours = safe
+        _uiState.update { it.copy(complementaryGoalHours = safe) }
+    }
 
     fun loadComplementaryActivities() {
         viewModelScope.launch {
             updatePortal { it.copy(isLoading = true, error = null) }
             try {
-                val summary = sdk.getComplementaryActivities()
+                val summary = withUserPriority { sdk.getComplementaryActivities() }
                 offlineCache.update { it.copy(complementaryActivities = summary) }
                 updatePortal { it.copy(isLoading = false, complementaryActivities = summary) }
             } catch (e: Exception) {
@@ -2736,19 +3101,92 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun registerComplementaryActivity(description: String, hours: String, certUri: Uri?) {
+    fun loadComplementaryActivityFormSpec() {
+        viewModelScope.launch {
+            updatePortal { it.copy(isLoadingComplementaryForm = true) }
+            try {
+                val spec = withUserPriority { sdk.getComplementaryActivityFormSpec() }
+                updatePortal {
+                    it.copy(
+                        isLoadingComplementaryForm = false,
+                        complementaryFormSpec = spec,
+                    )
+                }
+            } catch (e: Exception) {
+                updatePortal { it.copy(isLoadingComplementaryForm = false) }
+                _uiState.update { it.copy(snackbarMessage = "Erro ao carregar formulário de ACC: ${e.message}") }
+            }
+        }
+    }
+
+    fun openComplementaryActivityDetail(entry: ComplementaryActivityEntry) {
+        if (entry.id.isBlank()) {
+            _uiState.update { it.copy(snackbarMessage = "Este registro não possui ID de detalhamento no SIGAA.") }
+            return
+        }
+        viewModelScope.launch {
+            updatePortal { it.copy(isLoadingComplementaryDetail = true) }
+            try {
+                val detail = withUserPriority { sdk.getComplementaryActivityDetail(entry.id) }
+                updatePortal {
+                    it.copy(
+                        isLoadingComplementaryDetail = false,
+                        openedComplementaryDetail = detail,
+                    )
+                }
+            } catch (e: Exception) {
+                updatePortal { it.copy(isLoadingComplementaryDetail = false) }
+                _uiState.update { it.copy(snackbarMessage = "Erro ao detalhar registro: ${e.message}") }
+            }
+        }
+    }
+
+    fun dismissComplementaryActivityDetail() {
+        updatePortal { it.copy(openedComplementaryDetail = null) }
+    }
+
+    fun downloadComplementaryActivityCertificate(entryId: String, previewOnly: Boolean) {
+        viewModelScope.launch {
+            updatePortal { it.copy(isActionBusy = true) }
+            try {
+                val file = withUserPriority { sdk.downloadComplementaryActivityCertificate(entryId) }
+                updatePortal { it.copy(isActionBusy = false) }
+                saveAndPresentFile(
+                    file = file,
+                    displayTitle = file.fileName.ifBlank { "Comprovante ACC" },
+                    downloadOnly = !previewOnly,
+                )
+            } catch (e: Exception) {
+                updatePortal { it.copy(isActionBusy = false) }
+                _uiState.update { it.copy(snackbarMessage = "Erro ao baixar comprovante: ${e.message}") }
+            }
+        }
+    }
+
+    fun registerComplementaryActivity(typeId: String, description: String, certUri: Uri?) {
         viewModelScope.launch {
             updatePortal { it.copy(isActionBusy = true) }
             try {
                 val (fileName, bytes, mime) = if (certUri != null) readUriFile(certUri) else Triple(null, null, "application/pdf")
-                val res = sdk.registerComplementaryActivity(
-                    description = description,
-                    hours = hours,
-                    certFileName = fileName,
-                    certBytes = bytes,
-                    certMime = mime,
-                )
-                updatePortal { it.copy(isActionBusy = false) }
+                val res = withUserPriority {
+                    sdk.registerComplementaryActivity(
+                        typeId = typeId,
+                        description = description,
+                        certFileName = fileName,
+                        certBytes = bytes,
+                        certMime = mime,
+                    )
+                }
+                updatePortal {
+                    it.copy(
+                        isActionBusy = false,
+                        complementarySubmitSuccessNonce = if (res.success) {
+                            it.complementarySubmitSuccessNonce + 1
+                        } else {
+                            it.complementarySubmitSuccessNonce
+                        },
+                    )
+                }
                 _uiState.update { it.copy(snackbarMessage = res.message) }
                 if (res.success) loadComplementaryActivities()
             } catch (e: Exception) {
@@ -3498,33 +3936,17 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun downloadLibraryClearancePdf() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isDownloadingDocument = true, snackbarMessage = "Emitindo documento de quitação da Biblioteca...") }
-            runCatching { sdk.downloadLibraryClearancePdf() }
-                .onSuccess { file ->
-                    _uiState.update { it.copy(isDownloadingDocument = false) }
-                    saveAndPresentFile(file, displayTitle = "Quitação da Biblioteca UNIR", downloadOnly = false)
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(isDownloadingDocument = false, snackbarMessage = "Biblioteca: ${err.message}") }
-                }
-        }
-    }
+    fun downloadLibraryClearancePdf() =
+        downloadOfficialDocument(
+            OfficialDocumentKey.LIBRARY_CLEARANCE,
+            "Quitação da Biblioteca UNIR",
+        ) { sdk.downloadLibraryClearancePdf() }
 
-    fun downloadPriorityStudentCertificatePdf() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isDownloadingDocument = true, snackbarMessage = "Emitindo Declaração de Discente Prioritário...") }
-            runCatching { sdk.downloadPriorityStudentCertificatePdf() }
-                .onSuccess { file ->
-                    _uiState.update { it.copy(isDownloadingDocument = false) }
-                    saveAndPresentFile(file, displayTitle = "Declaração de Discente Prioritário", downloadOnly = false)
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(isDownloadingDocument = false, snackbarMessage = "Cadastro Único: ${err.message}") }
-                }
-        }
-    }
+    fun downloadPriorityStudentCertificatePdf() =
+        downloadOfficialDocument(
+            OfficialDocumentKey.PRIORITY_CERT,
+            "Declaração de Discente Prioritário",
+        ) { sdk.downloadPriorityStudentCertificatePdf() }
 
     // --- Modo Estudo Offline / Gerenciador de Downloads (#6) ---
 
@@ -3711,7 +4133,7 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val summary = withContext(Dispatchers.IO) {
                 StorageUsageSummary(
-                    offlinePdfsBytes = offlineDownloadsRepo.totalSizeBytes(),
+                    offlinePdfsBytes = offlineDownloadsRepo.totalSizeBytes() + officialDocsCache.totalSizeBytes(),
                     avatarsBytes = diskAvatarCache.totalSizeBytes(),
                     cacheJsonBytes = offlineCache.sizeBytes(),
                 )
@@ -3722,8 +4144,17 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
 
     fun clearOfflinePdfsOnly() {
         viewModelScope.launch {
-            val next = withContext(Dispatchers.IO) { offlineDownloadsRepo.clearAll() }
-            _uiState.update { it.copy(offlineDownloads = next, snackbarMessage = "PDFs e materiais offline limpos.") }
+            val next = withContext(Dispatchers.IO) {
+                officialDocsCache.clear()
+                offlineDownloadsRepo.clearAll()
+            }
+            _uiState.update {
+                it.copy(
+                    offlineDownloads = next,
+                    cachedOfficialDocs = emptyMap(),
+                    snackbarMessage = "PDFs oficiais e materiais offline limpos.",
+                )
+            }
             refreshStorageUsage()
         }
     }
@@ -3847,6 +4278,7 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
                         homeShowClassNow = prefs.homeShowClassNow,
                         homeShowScheduleCard = prefs.homeShowScheduleCard,
                         homeShowHighlightsCard = prefs.homeShowHighlightsCard,
+                        complementaryGoalHours = prefs.complementaryGoalHours,
                         snackbarMessage = "Preferências restauradas com sucesso!",
                     )
                 }
@@ -3877,11 +4309,11 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(incomingSharedFile = null) }
     }
 
-    fun submitSharedFileAsComplementary(description: String, hours: String) {
+    fun submitSharedFileAsComplementary(typeId: String, description: String) {
         val shared = _uiState.value.incomingSharedFile ?: return
         val uri = Uri.parse(shared.uriString)
         _uiState.update { it.copy(incomingSharedFile = null) }
-        registerComplementaryActivity(description, hours, uri)
+        registerComplementaryActivity(typeId, description, uri)
     }
 
     fun submitSharedFileToCourseTask(course: CourseSummary, taskId: String, comment: String) {

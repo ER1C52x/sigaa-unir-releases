@@ -485,11 +485,20 @@ private fun ScheduleTimelineCard(
 @Composable
 fun OfficialDocumentsSheet(
     isDownloading: Boolean,
+    isOfflineMode: Boolean = false,
+    cachedDocs: Map<String, br.unir.sigaa.app.data.CachedOfficialDocumentInfo> = emptyMap(),
+    onOpenCachedDocument: (br.unir.sigaa.app.data.CachedOfficialDocumentInfo) -> Unit = {},
     onDownloadHistory: () -> Unit,
     onDownloadEnrollmentCert: () -> Unit,
     onDownloadEnrollmentProof: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val haptics = br.unir.sigaa.app.ui.components.rememberSigaaHaptics()
+    val dateFmt = remember { java.text.SimpleDateFormat("dd/MM HH:mm", Locale.forLanguageTag("pt-BR")) }
+    val cachedTranscript = cachedDocs[br.unir.sigaa.app.data.OfficialDocumentKey.TRANSCRIPT.key]
+    val cachedCert = cachedDocs[br.unir.sigaa.app.data.OfficialDocumentKey.ENROLLMENT_CERT.key]
+    val cachedProof = cachedDocs[br.unir.sigaa.app.data.OfficialDocumentKey.ENROLLMENT_PROOF.key]
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -513,7 +522,8 @@ fun OfficialDocumentsSheet(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Emitidos diretamente do SIGAA UNIR com autenticação",
+                        text = if (isOfflineMode) "Modo offline • Abra cópias salvas instantaneamente"
+                        else "Cópias salvas offline automaticamente após a primeira emissão",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -527,34 +537,55 @@ fun OfficialDocumentsSheet(
                     SegmentedSurfaceCard(
                         index = 0,
                         totalCount = 3,
-                        onClick = onDownloadHistory,
+                        onClick = {
+                            haptics.tap()
+                            if (cachedTranscript != null) onOpenCachedDocument(cachedTranscript)
+                            else onDownloadHistory()
+                        },
                     ) {
                         DocumentRow(
                             icon = Icons.Rounded.HistoryEdu,
                             title = "Histórico Acadêmico (PDF)",
                             subtitle = "Registro completo de disciplinas cursadas, notas, CH e índices.",
+                            cachedLabel = cachedTranscript?.let { "Salvo offline • ${dateFmt.format(Date(it.savedAtMillis))}" },
+                            canRefresh = cachedTranscript != null && !isOfflineMode,
+                            onRefresh = { haptics.tap(); onDownloadHistory() },
                         )
                     }
                     SegmentedSurfaceCard(
                         index = 1,
                         totalCount = 3,
-                        onClick = onDownloadEnrollmentCert,
+                        onClick = {
+                            haptics.tap()
+                            if (cachedCert != null) onOpenCachedDocument(cachedCert)
+                            else onDownloadEnrollmentCert()
+                        },
                     ) {
                         DocumentRow(
                             icon = Icons.Rounded.VerifiedUser,
                             title = "Declaração de Vínculo (PDF)",
                             subtitle = "Comprovante oficial de vínculo ativo com a UNIR.",
+                            cachedLabel = cachedCert?.let { "Salvo offline • ${dateFmt.format(Date(it.savedAtMillis))}" },
+                            canRefresh = cachedCert != null && !isOfflineMode,
+                            onRefresh = { haptics.tap(); onDownloadEnrollmentCert() },
                         )
                     }
                     SegmentedSurfaceCard(
                         index = 2,
                         totalCount = 3,
-                        onClick = onDownloadEnrollmentProof,
+                        onClick = {
+                            haptics.tap()
+                            if (cachedProof != null) onOpenCachedDocument(cachedProof)
+                            else onDownloadEnrollmentProof()
+                        },
                     ) {
                         DocumentRow(
                             icon = Icons.Rounded.AssignmentTurnedIn,
                             title = "Atestado de Matrícula",
                             subtitle = "Comprovante das turmas matriculadas no semestre regular.",
+                            cachedLabel = cachedProof?.let { "Salvo offline • ${dateFmt.format(Date(it.savedAtMillis))}" },
+                            canRefresh = cachedProof != null && !isOfflineMode,
+                            onRefresh = { haptics.tap(); onDownloadEnrollmentProof() },
                         )
                     }
                 }
@@ -570,10 +601,13 @@ private fun DocumentRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     subtitle: String,
+    cachedLabel: String? = null,
+    canRefresh: Boolean = false,
+    onRefresh: () -> Unit = {},
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Surface(
             shape = CircleShape,
@@ -585,11 +619,43 @@ private fun DocumentRow(
                 Icon(icon, contentDescription = null)
             }
         }
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!cachedLabel.isNullOrBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.OfflinePin,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = cachedLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
         }
-        Icon(Icons.Rounded.Download, contentDescription = "Baixar", tint = MaterialTheme.colorScheme.primary)
+        if (canRefresh) {
+            FilledTonalIconButton(
+                onClick = onRefresh,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    Icons.Rounded.Refresh,
+                    contentDescription = "Emitir nova via atualizada",
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        } else {
+            Icon(Icons.Rounded.Download, contentDescription = "Baixar", tint = MaterialTheme.colorScheme.primary)
+        }
     }
 }
 
@@ -634,9 +700,11 @@ fun DetailedIndicesSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                FilledTonalIconButton(onClick = onRefresh) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Atualizar")
-                }
+                ExpressiveRefreshIconButton(
+                    isRefreshing = isLoading,
+                    onClick = onRefresh,
+                    contentDescription = "Atualizar índices",
+                )
             }
 
             if (isLoading && report == null) {

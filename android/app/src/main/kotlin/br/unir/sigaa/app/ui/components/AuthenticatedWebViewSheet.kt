@@ -71,9 +71,11 @@ fun AuthenticatedWebViewSheet(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(onClick = { webViewRef?.reload() }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Recarregar")
-                    }
+                    ExpressiveRefreshIconButton(
+                        isRefreshing = isLoading,
+                        onClick = { webViewRef?.reload() },
+                        contentDescription = "Recarregar",
+                    )
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Rounded.Close, contentDescription = "Fechar")
                     }

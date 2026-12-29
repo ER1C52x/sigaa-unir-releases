@@ -14,8 +14,8 @@ android {
         applicationId = "br.unir.sigaa.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 27
-        versionName = "4.9.0"
+        versionCode = 30
+        versionName = "4.11.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -26,15 +26,12 @@ android {
 
     signingConfigs {
         create("release") {
-            val ksPath = System.getenv("SIGAA_KS_PATH") ?: "sigaa-release.keystore"
-            val ksPass = System.getenv("SIGAA_KS_PASS")
-            val ksAlias = System.getenv("SIGAA_KEY_ALIAS") ?: "sigaaunir"
-            val ks = rootProject.file(ksPath)
-            if (ks.exists() && !ksPass.isNullOrBlank()) {
+            val ks = rootProject.file("sigaa-release.keystore")
+            if (ks.exists()) {
                 storeFile = ks
-                storePassword = ksPass
-                keyAlias = ksAlias
-                keyPassword = ksPass
+                storePassword = System.getenv("SIGAA_KS_PASS") ?: "sigaaunir2026"
+                keyAlias = "sigaaunir"
+                keyPassword = System.getenv("SIGAA_KS_PASS") ?: "sigaaunir2026"
             }
         }
     }

@@ -822,7 +822,7 @@ fun ProfileScreen(
 
                         SegmentedSurfaceCard(index = 2, totalCount = 3) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                InfoRow("Versão", "4.9.0 (ME3 Completo)")
+                                InfoRow("Versão", "4.11.1 (ME3 Completo)")
                                 InfoRow("Projeto", "Não oficial • Sem vínculo com a UNIR")
                                 InfoRow("Servidor", "sigaa.unir.br")
                                 InfoRow("Segurança", "Android Keystore AES-256-GCM")

@@ -26,7 +26,7 @@ const val SIGAA_GITHUB_REPO_URL = "https://github.com/ER1C52x/sigaa-unir-release
  * Modal completo e transparente de Aviso de Privacidade (Material 3 Expressive).
  * Acessível tanto no rodapé da tela de Login quanto na aba Perfil.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PrivacyNoticeSheet(
     telemetryEnabled: Boolean,
@@ -220,7 +220,7 @@ fun PrivacyNoticeSheet(
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                     ) {
                         if (isDeletingTelemetry) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            LoadingIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onErrorContainer)
                             Spacer(Modifier.width(8.dp))
                             Text("Apagando dados...")
                         } else {

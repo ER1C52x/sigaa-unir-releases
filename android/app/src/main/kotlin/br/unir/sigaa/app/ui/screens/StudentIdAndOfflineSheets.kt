@@ -36,6 +36,7 @@ import br.unir.sigaa.app.data.GlobalSearchCategory
 import br.unir.sigaa.app.data.GlobalSearchResult
 import br.unir.sigaa.app.data.OfflineDownloadedEntry
 import br.unir.sigaa.app.ui.components.AuthenticatedAvatar
+import br.unir.sigaa.app.ui.components.ExpressiveRefreshIconButton
 import br.unir.sigaa.app.ui.components.ExpressiveSectionTitle
 import br.unir.sigaa.sdk.CourseQuizDetail
 import br.unir.sigaa.sdk.QuizQuestionType
@@ -140,11 +141,13 @@ fun StudentIdCardSheet(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
-                    Row {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (shouldAutoFetch) {
-                            IconButton(onClick = { reloadNonce++ }) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = "Atualizar QR Code")
-                            }
+                            ExpressiveRefreshIconButton(
+                                isRefreshing = extracted.isExtracting,
+                                onClick = { reloadNonce++ },
+                                contentDescription = "Atualizar QR Code",
+                            )
                         }
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Rounded.Close, contentDescription = "Fechar")
@@ -348,6 +351,10 @@ private fun decodeDataUrlBitmap(dataUrl: String): android.graphics.Bitmap? {
 @Composable
 fun GlobalSearchSheet(
     search: (String) -> List<GlobalSearchResult>,
+    recentSearches: List<String> = emptyList(),
+    onRecordSearch: (String) -> Unit = {},
+    onRemoveRecentSearch: (String) -> Unit = {},
+    onClearRecentSearches: () -> Unit = {},
     onSelectResult: (GlobalSearchResult) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -401,6 +408,14 @@ fun GlobalSearchSheet(
                         }
                     }
                 },
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                    onSearch = {
+                        if (query.trim().length >= 2) onRecordSearch(query.trim())
+                    }
+                ),
                 shape = RoundedCornerShape(18.dp),
             )
 
@@ -428,34 +443,109 @@ fun GlobalSearchSheet(
             }
 
             if (query.trim().isEmpty()) {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentAlignment = Alignment.Center,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ManageSearch,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = "Busca inteligente em todo o app",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "Sem precisar de acentos, aceita várias palavras fora de ordem, siglas, números (ex.: \"calculo 2\" acha \"Cálculo II\") e pequenos erros de digitação.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        )
+                    if (recentSearches.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Buscas recentes",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            TextButton(
+                                onClick = { haptics.reject(); onClearRecentSearches() },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Text("Limpar", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                        LazyColumn(
+                            modifier = Modifier.weight(1f, fill = false),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            items(recentSearches, key = { "recent_$it" }) { term ->
+                                Surface(
+                                    onClick = {
+                                        haptics.select()
+                                        query = term
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.History,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = term,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        IconButton(
+                                            onClick = { haptics.tap(); onRemoveRecentSearch(term) },
+                                            modifier = Modifier.size(28.dp),
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.Close,
+                                                contentDescription = "Remover busca",
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(horizontal = 24.dp),
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.ManageSearch,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(48.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = "Busca inteligente em todo o app",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "Sem precisar de acentos, aceita várias palavras fora de ordem, siglas, números (ex.: \"calculo 2\" acha \"Cálculo II\") e pequenos erros de digitação.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                )
+                            }
+                        }
                     }
                 }
             } else if (filtered.isEmpty()) {
@@ -490,6 +580,7 @@ fun GlobalSearchSheet(
                         Surface(
                             onClick = {
                                 haptics.tap()
+                                if (query.trim().length >= 2) onRecordSearch(query.trim())
                                 onDismiss()
                                 onSelectResult(item)
                             },
@@ -698,7 +789,7 @@ fun OfflineStudyManagerSheet(
 /**
  * #2 — Tela nativa para responder Questionários (Quizzes) da Turma Virtual do SIGAA.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun QuizAnswerSheet(
     quizDetail: CourseQuizDetail,
@@ -911,7 +1002,7 @@ fun QuizAnswerSheet(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (isSubmitting) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        LoadingIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary)
                         Spacer(Modifier.width(8.dp))
                         Text("Enviando respostas...")
                     } else {

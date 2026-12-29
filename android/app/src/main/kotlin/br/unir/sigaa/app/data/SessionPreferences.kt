@@ -208,6 +208,38 @@ class SessionPreferences(context: Context) {
         get() = prefs.getInt("telemetry_login_count", 0)
         set(value) = prefs.edit().putInt("telemetry_login_count", value.coerceAtLeast(0)).apply()
 
+    // Histórico de buscas recentes da Busca Global (2.5)
+    var recentGlobalSearches: List<String>
+        get() = runCatching {
+            val raw = prefs.getString("recent_global_searches_json", "[]") ?: "[]"
+            val arr = org.json.JSONArray(raw)
+            (0 until arr.length()).mapNotNull { idx -> arr.optString(idx)?.trim()?.takeIf { it.isNotBlank() } }
+        }.getOrDefault(emptyList())
+        set(value) {
+            val arr = org.json.JSONArray()
+            value.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(10).forEach { arr.put(it) }
+            prefs.edit().putString("recent_global_searches_json", arr.toString()).apply()
+        }
+
+    fun addRecentGlobalSearch(query: String): List<String> {
+        val clean = query.trim()
+        if (clean.length < 2) return recentGlobalSearches
+        val updated = (listOf(clean) + recentGlobalSearches.filterNot { it.equals(clean, ignoreCase = true) }).take(10)
+        recentGlobalSearches = updated
+        return updated
+    }
+
+    fun removeRecentGlobalSearch(query: String): List<String> {
+        val updated = recentGlobalSearches.filterNot { it.equals(query, ignoreCase = true) }
+        recentGlobalSearches = updated
+        return updated
+    }
+
+    fun clearRecentGlobalSearches(): List<String> {
+        recentGlobalSearches = emptyList()
+        return emptyList()
+    }
+
     // Respostas do desafio aleatório do SIGAA (CPF, Data de Nascimento, RG, E-mail, Usuário) cifradas via Keystore
     fun getCachedChallengeHint(challengeType: String): String {
         val key = "challenge_hint_${challengeType.uppercase().trim()}"

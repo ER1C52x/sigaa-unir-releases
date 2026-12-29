@@ -54,6 +54,12 @@ class SigaaClient(
     private val cookieJar = InMemoryCookieJar()
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .cookieJar(cookieJar)
+        .connectionPool(okhttp3.ConnectionPool(8, 5, TimeUnit.MINUTES))
+        .dispatcher(okhttp3.Dispatcher().apply {
+            maxRequests = 32
+            maxRequestsPerHost = 12
+        })
+        .retryOnConnectionFailure(true)
         .followRedirects(true)
         .followSslRedirects(true)
         .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
@@ -73,6 +79,15 @@ class SigaaClient(
     private var cachedPortalDoc: Document? = null
 
     @Volatile
+    private var cachedPortalDocAtMillis: Long = 0L
+
+    @Volatile
+    private var cachedTurmasDoc: Document? = null
+
+    @Volatile
+    private var cachedTurmasDocAtMillis: Long = 0L
+
+    @Volatile
     private var activeCourseId: String? = null
 
     @Volatile
@@ -80,6 +95,18 @@ class SigaaClient(
 
     @Volatile
     private var activePageDoc: Document? = null
+
+    @Volatile
+    private var activeAccListDoc: Document? = null
+
+    @Volatile
+    private var activeAccFormDoc: Document? = null
+
+    @Volatile
+    private var activeAccDetailDoc: Document? = null
+
+    @Volatile
+    private var activeAccDetailEntryId: String? = null
 
     @Volatile
     var lastSessionActivityMillis: Long = 0L
@@ -112,8 +139,10 @@ class SigaaClient(
             runCatching {
                 val doc = getHtmlDocument("/sigaa/verPortalDiscente.do")
                 if (isSessionExpiredDocument(doc)) return@runCatching null
+                val now = System.currentTimeMillis()
                 cachedPortalDoc = doc
-                lastSessionActivityMillis = System.currentTimeMillis()
+                cachedPortalDocAtMillis = now
+                lastSessionActivityMillis = now
                 var profile = SigaaHtmlParser.parseStudentProfile(doc, baseUrl)
                 if (profile.registration.isBlank() || profile.name.isBlank()) return@runCatching null
                 if (profile.photoUrl == null) {
@@ -151,6 +180,13 @@ class SigaaClient(
             activeMenuState = null
             activePageDoc = null
             cachedPortalDoc = null
+            cachedPortalDocAtMillis = 0L
+            cachedTurmasDoc = null
+            cachedTurmasDocAtMillis = 0L
+            activeAccListDoc = null
+            activeAccFormDoc = null
+            activeAccDetailDoc = null
+            activeAccDetailEntryId = null
 
             val loginPageDoc = getHtmlDocument("/sigaa/verTelaLogin.do")
             val loginForm = loginPageDoc.selectFirst("form[name=loginForm]")
@@ -191,10 +227,12 @@ class SigaaClient(
                 afterLoginDoc
             }
 
+            val now = System.currentTimeMillis()
             savedUsername = username.trim()
             savedPassword = password
             cachedPortalDoc = portalDoc
-            lastSessionActivityMillis = System.currentTimeMillis()
+            cachedPortalDocAtMillis = now
+            lastSessionActivityMillis = now
 
             var profile = SigaaHtmlParser.parseStudentProfile(portalDoc, baseUrl)
             if (profile.photoUrl == null) {
@@ -216,9 +254,16 @@ class SigaaClient(
             savedUsername = null
             savedPassword = null
             cachedPortalDoc = null
+            cachedPortalDocAtMillis = 0L
+            cachedTurmasDoc = null
+            cachedTurmasDocAtMillis = 0L
             activeCourseId = null
             activeMenuState = null
             activePageDoc = null
+            activeAccListDoc = null
+            activeAccFormDoc = null
+            activeAccDetailDoc = null
+            activeAccDetailEntryId = null
         }
     }
 
@@ -227,19 +272,7 @@ class SigaaClient(
      */
     suspend fun getGradesReport(): GradesReport = mutex.withLock {
         withAutoRelogin {
-            val portalDoc = getHtmlDocument("/sigaa/verPortalDiscente.do")
-            cachedPortalDoc = portalDoc
-            val form = portalDoc.selectFirst("form#form")
-                ?: throw SigaaNavigationException("Formulário do Portal do Discente não encontrado.")
-            val notasAnchor = JsfFormHelper.findAnchorByText(form, "Consultar Minhas Notas")
-                ?: throw SigaaNavigationException("Link 'Consultar Minhas Notas' não encontrado no menu.")
-            val jsfCall = JsfFormHelper.parseJsfcljs(notasAnchor.attr("onclick"))
-                ?: throw SigaaParseException("Não foi possível ler o jsfcljs de 'Consultar Minhas Notas'.")
-
-            val payload = JsfFormHelper.buildFormPayload(form, jsfCall.params).toMutableMap()
-            payload["subsistema"] = "12100"
-
-            val reportDoc = postFormDocument(form.attr("action"), payload)
+            val reportDoc = navigatePortalMenu("Consultar Minhas Notas")
             SigaaHtmlParser.parseGradesReport(reportDoc)
         }
     }
@@ -249,13 +282,14 @@ class SigaaClient(
      */
     suspend fun getAllCourses(): List<CourseSummary> = mutex.withLock {
         withAutoRelogin {
-            val portalDoc = cachedPortalDoc ?: getHtmlDocument("/sigaa/verPortalDiscente.do").also {
-                cachedPortalDoc = it
-            }
+            val portalDoc = getFreshPortalDoc(maxAgeMs = 120_000L)
             val currentCourses = SigaaHtmlParser.parseCurrentCoursesFromPortal(portalDoc)
             val currentMap = currentCourses.associateBy { it.frontEndIdTurma }
 
-            val turmasDoc = getHtmlDocument("/sigaa/portais/discente/turmas.jsf")
+            val turmasDoc = getHtmlDocument("/sigaa/portais/discente/turmas.jsf").also {
+                cachedTurmasDoc = it
+                cachedTurmasDocAtMillis = System.currentTimeMillis()
+            }
             val allCourses = SigaaHtmlParser.parseAllCoursesFromTurmasPage(turmasDoc, currentMap.keys)
 
             // Enriquece turmas atuais com o local (sala) obtido do portal
@@ -280,26 +314,49 @@ class SigaaClient(
     }
 
     private suspend fun enterCourseInternal(frontEndIdTurma: String): CourseHome {
-        val turmasDoc = getHtmlDocument("/sigaa/portais/discente/turmas.jsf")
-        val form = turmasDoc.selectFirst("form[action*=turmas.jsf]")
-            ?: throw SigaaNavigationException("Formulário de turmas não encontrado.")
-        val targetAnchor = form.select("a[onclick]").firstOrNull { anchor ->
-            anchor.attr("onclick").contains(frontEndIdTurma)
-        } ?: throw SigaaNavigationException("Turma $frontEndIdTurma não encontrada na lista de turmas.")
+        suspend fun tryEnterWithDoc(turmasDoc: Document): CourseHome? {
+            val form = turmasDoc.selectFirst("form[action*=turmas.jsf]") ?: return null
+            val targetAnchor = form.select("a[onclick]").firstOrNull { anchor ->
+                anchor.attr("onclick").contains(frontEndIdTurma)
+            } ?: return null
 
-        val jsfCall = JsfFormHelper.parseJsfcljs(targetAnchor.attr("onclick"))
-            ?: throw SigaaParseException("Parâmetros jsfcljs da turma inválidos.")
+            val expectedRowText = targetAnchor.closest("tr")?.selectFirst("td")?.text()?.trim().orEmpty()
+            val expectedCode = expectedRowText.substringBefore(" - ", "").trim()
+                .takeIf { it.length in 4..16 && !it.contains(' ') }
+                .orEmpty()
 
-        val payload = JsfFormHelper.buildFormPayload(form, jsfCall.params)
-        val principalDoc = postFormDocument(form.attr("action"), payload)
-        val menuState = JsfFormHelper.extractMenuState(principalDoc)
-            ?: throw SigaaNavigationException("Falha ao carregar Turma Virtual (formMenu ausente).")
+            val jsfCall = JsfFormHelper.parseJsfcljs(targetAnchor.attr("onclick")) ?: return null
+            val payload = JsfFormHelper.buildFormPayload(form, jsfCall.params)
+            val principalDoc = postFormDocument(form.attr("action"), payload)
+            val menuState = JsfFormHelper.extractMenuState(principalDoc) ?: return null
+            val parsedHome = SigaaHtmlParser.parseCourseHome(principalDoc)
 
-        activeCourseId = frontEndIdTurma
-        activeMenuState = menuState
-        activePageDoc = principalDoc
+            // Garante que o SIGAA realmente trocou o bean de sessão TurmaVirtualMBean para a disciplina pedida
+            if (expectedCode.isNotBlank() &&
+                parsedHome.courseTitle.isNotBlank() &&
+                !parsedHome.courseTitle.contains(expectedCode, ignoreCase = true)
+            ) {
+                return null
+            }
 
-        return SigaaHtmlParser.parseCourseHome(principalDoc)
+            activeCourseId = frontEndIdTurma
+            activeMenuState = menuState
+            activePageDoc = principalDoc
+            return parsedHome
+        }
+
+        // Só reaproveita turmas.jsf em cache se ainda não entramos/navegamos em nenhuma turma desde a carga,
+        // e invalida imediatamente após consumir o ViewState de uso único do JSF.
+        val cached = cachedTurmasDoc
+        cachedTurmasDoc = null
+        cachedTurmasDocAtMillis = 0L
+        if (cached != null && activeCourseId == null) {
+            tryEnterWithDoc(cached)?.let { return it }
+        }
+
+        val freshTurmasDoc = getHtmlDocument("/sigaa/portais/discente/turmas.jsf")
+        return tryEnterWithDoc(freshTurmasDoc)
+            ?: throw SigaaNavigationException("Falha ao carregar Turma Virtual $frontEndIdTurma (formMenu ausente ou turma divergente).")
     }
 
     private suspend fun ensureInCourse(frontEndIdTurma: String) {
@@ -309,22 +366,38 @@ class SigaaClient(
     }
 
     private suspend fun navigateCourseMenu(frontEndIdTurma: String, menuLabel: String): Document {
-        ensureInCourse(frontEndIdTurma)
-        val state = activeMenuState
-            ?: throw SigaaNavigationException("Estado de menu da Turma Virtual indisponível.")
-        val call = state.menuLinks.entries.firstOrNull { (k, _) ->
-            k.equals(menuLabel, ignoreCase = true)
-        }?.value ?: state.menuLinks.entries.firstOrNull { (k, _) ->
-            k.contains(menuLabel, ignoreCase = true)
-        }?.value ?: throw SigaaNavigationException("Item de menu '$menuLabel' não encontrado no AVA.")
+        suspend fun executeMenuPost(targetLabel: String): Document {
+            ensureInCourse(frontEndIdTurma)
+            val state = activeMenuState
+                ?: throw SigaaNavigationException("Estado de menu da Turma Virtual indisponível.")
+            val call = state.menuLinks.entries.firstOrNull { (k, _) ->
+                k.equals(targetLabel, ignoreCase = true)
+            }?.value ?: state.menuLinks.entries.firstOrNull { (k, _) ->
+                k.contains(targetLabel, ignoreCase = true)
+            }?.value ?: throw SigaaNavigationException("Item de menu '$targetLabel' não encontrado no AVA.")
 
-        val payload = LinkedHashMap<String, String>()
-        payload.putAll(state.hiddenInputs)
-        payload.putAll(call.params)
+            val payload = LinkedHashMap<String, String>()
+            payload.putAll(state.hiddenInputs)
+            payload.putAll(call.params)
 
-        val nextDoc = postFormDocument(state.action, payload)
-        if (isSessionExpiredDocument(nextDoc)) {
-            throw SigaaSessionExpiredException()
+            val nextDoc = postFormDocument(state.action, payload)
+            if (isSessionExpiredDocument(nextDoc)) {
+                throw SigaaSessionExpiredException()
+            }
+            return nextDoc
+        }
+
+        var nextDoc = executeMenuPost(menuLabel)
+        val isGradesPage = menuLabel.contains("nota", ignoreCase = true)
+        val stayedInAva = nextDoc.selectFirst("#scroll-wrapper, form#formAva, #barraEsquerda") != null
+        val looksUnexpectedError = "comportamento inesperado" in nextDoc.text().lowercase() ||
+            nextDoc.selectFirst("form#form[action*=discente.jsf]") != null
+
+        if ((!stayedInAva && !isGradesPage) || looksUnexpectedError) {
+            activeCourseId = null
+            activeMenuState = null
+            enterCourseInternal(frontEndIdTurma)
+            nextDoc = executeMenuPost(menuLabel)
         }
 
         // Atualiza menuState se a página continuar dentro do shell AVA (Ver Notas sai do shell,
@@ -403,6 +476,32 @@ class SigaaClient(
         }
     }
 
+    /**
+     * Abre a tela oficial "Visualização de Referência" do SIGAA (com informações bibliográficas
+     * e a tabela "EXEMPLARES DISPONÍVEIS" por campus/biblioteca).
+     */
+    suspend fun getCourseReferenceDetail(
+        frontEndIdTurma: String,
+        referenceId: String,
+    ): CourseReferenceDetail = mutex.withLock {
+        withAutoRelogin {
+            val listDoc = navigateCourseMenu(frontEndIdTurma, "Referências")
+            val link = listDoc.select("#scroll-wrapper a[onclick]").firstOrNull { a ->
+                val oc = a.attr("onclick")
+                oc.contains("'$referenceId'") && ("visualizar" in a.attr("title").lowercase() || "jsfcljs" in oc)
+            } ?: throw SigaaNavigationException("Visualização detalhada da referência $referenceId não disponível.")
+            val form = link.closest("form") ?: listDoc.selectFirst("#scroll-wrapper form")
+                ?: throw SigaaNavigationException("Formulário de referências não encontrado.")
+            val call = JsfFormHelper.parseJsfcljs(link.attr("onclick"))
+                ?: throw SigaaParseException("Ação jsfcljs inválida na referência $referenceId.")
+            val payload = JsfFormHelper.buildFormPayload(form, call.params)
+            val detailDoc = postFormDocument(form.attr("action"), payload)
+            JsfFormHelper.extractMenuState(detailDoc)?.let { activeMenuState = it }
+            activePageDoc = detailDoc
+            SigaaHtmlParser.parseCourseReferenceDetail(detailDoc, referenceId)
+        }
+    }
+
     suspend fun getCourseVideos(frontEndIdTurma: String): List<CourseVideo> = mutex.withLock {
         withAutoRelogin {
             val doc = navigateCourseMenu(frontEndIdTurma, "Vídeos")
@@ -472,8 +571,24 @@ class SigaaClient(
 
     suspend fun getCourseTasks(frontEndIdTurma: String): List<CourseTask> = mutex.withLock {
         withAutoRelogin {
-            val doc = navigateCourseMenu(frontEndIdTurma, "Tarefas")
-            SigaaHtmlParser.parseTasks(doc)
+            var doc = navigateCourseMenu(frontEndIdTurma, "Tarefas")
+            var tasks = SigaaHtmlParser.parseTasks(doc)
+            if (tasks.isEmpty()) {
+                val wrapperText = doc.selectFirst("#scroll-wrapper")?.text()?.lowercase().orEmpty()
+                val looksLikeTasksPage = doc.selectFirst("#scroll-wrapper table.tarefas") != null ||
+                    "nenhuma tarefa" in wrapperText ||
+                    "tarefas cadastradas" in wrapperText ||
+                    "não existem tarefas" in wrapperText ||
+                    "nao existem tarefas" in wrapperText
+                if (!looksLikeTasksPage) {
+                    activeCourseId = null
+                    activeMenuState = null
+                    enterCourseInternal(frontEndIdTurma)
+                    doc = navigateCourseMenu(frontEndIdTurma, "Tarefas")
+                    tasks = SigaaHtmlParser.parseTasks(doc)
+                }
+            }
+            tasks
         }
     }
 
@@ -547,9 +662,9 @@ class SigaaClient(
 
             val responseDoc = if (isMultipart) {
                 val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
-                hiddenInputs.forEach { (k, v) -> multipart.addFormDataPart(k, v) }
+                hiddenInputs.forEach { (k, v) -> multipart.addLatin1FormDataPart(k, v) }
                 if (textareaName != null) {
-                    multipart.addFormDataPart(textareaName, commentText)
+                    multipart.addLatin1FormDataPart(textareaName, commentText)
                 }
                 if (fileInputName != null) {
                     if (fileBytes != null && !fileName.isNullOrBlank()) {
@@ -567,7 +682,7 @@ class SigaaClient(
                     }
                 }
                 if (submitBtn != null && submitBtn.attr("name").isNotBlank()) {
-                    multipart.addFormDataPart(submitBtn.attr("name"), submitBtn.attr("value"))
+                    multipart.addLatin1FormDataPart(submitBtn.attr("name"), submitBtn.attr("value"))
                 }
                 postMultipartDocument(uploadForm.attr("action"), multipart.build())
             } else {
@@ -875,14 +990,14 @@ class SigaaClient(
             } ?: form.selectFirst("input[type=submit]")
 
             val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
-            hidden.forEach { (k, v) -> multipart.addFormDataPart(k, v) }
+            hidden.forEach { (k, v) -> multipart.addLatin1FormDataPart(k, v) }
             multipart.addFormDataPart(
                 fileInputName,
                 fileName,
                 imageBytes.toRequestBody(mimeType.toMediaTypeOrNull()),
             )
             if (submitBtn != null && submitBtn.attr("name").isNotBlank()) {
-                multipart.addFormDataPart(submitBtn.attr("name"), submitBtn.attr("value"))
+                multipart.addLatin1FormDataPart(submitBtn.attr("name"), submitBtn.attr("value"))
             }
             val res = postMultipartDocument(form.attr("action"), multipart.build())
             cachedPortalDoc = null // força recarregar foto no perfil
@@ -994,7 +1109,7 @@ class SigaaClient(
             } ?: form.selectFirst("input[type=submit]")
 
             val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
-            hidden.forEach { (k, v) -> multipart.addFormDataPart(k, v) }
+            hidden.forEach { (k, v) -> multipart.addLatin1FormDataPart(k, v) }
             if (photoBytes != null && photoBytes.isNotEmpty() && !photoFileName.isNullOrBlank()) {
                 multipart.addFormDataPart(
                     fileInputName,
@@ -1009,7 +1124,7 @@ class SigaaClient(
                 )
             }
             if (submitBtn != null && submitBtn.attr("name").isNotBlank()) {
-                multipart.addFormDataPart(submitBtn.attr("name"), submitBtn.attr("value"))
+                multipart.addLatin1FormDataPart(submitBtn.attr("name"), submitBtn.attr("value"))
             }
 
             val res = postMultipartDocument(form.attr("action"), multipart.build())
@@ -1160,7 +1275,7 @@ class SigaaClient(
             val fileInput = sendForm.selectFirst("input[type=file][name]")
             val res = if (attachmentBytes != null && attachmentBytes.isNotEmpty() && !attachmentFileName.isNullOrBlank() && fileInput != null) {
                 val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
-                payload.forEach { (k, v) -> multipart.addFormDataPart(k, v) }
+                payload.forEach { (k, v) -> multipart.addLatin1FormDataPart(k, v) }
                 multipart.addFormDataPart(
                     fileInput.attr("name"),
                     attachmentFileName,
@@ -1278,24 +1393,137 @@ class SigaaClient(
         }
     }
 
-    suspend fun searchLibraryCatalog(query: String): List<LibrarySearchResult> = mutex.withLock {
+    private var activeLibrarySearchDoc: Document? = null
+    private var cachedLibraryBranches: List<LibraryBranchOption> = emptyList()
+
+    /**
+     * Retorna as bibliotecas/campi oficiais da UNIR disponíveis no filtro do acervo
+     * (`buscaInternaAcervo.jsf`).
+     */
+    suspend fun getLibraryBranches(): List<LibraryBranchOption> = mutex.withLock {
         withAutoRelogin {
-            val doc = navigatePortalMenu("Pesquisar Material no Acervo")
+            if (cachedLibraryBranches.isNotEmpty()) return@withAutoRelogin cachedLibraryBranches
+            val doc = getHtmlDocument("/sigaa/biblioteca/processos_tecnicos/pesquisas_acervo/pesquisa_interna/buscaInternaAcervo.jsf")
+            val branches = SigaaHtmlParser.parseLibraryBranches(doc)
+            if (branches.isNotEmpty()) cachedLibraryBranches = branches
+            branches
+        }
+    }
+
+    /**
+     * Pesquisa livros e materiais no acervo físico/digital da Biblioteca UNIR
+     * (`/sigaa/biblioteca/processos_tecnicos/pesquisas_acervo/pesquisa_interna/buscaInternaAcervo.jsf`),
+     * marcando obrigatoriamente `checkDadosPesquisa=on` (e opcionalmente filtrando por campus/biblioteca).
+     */
+    suspend fun searchLibraryCatalog(
+        query: String,
+        libraryId: String = "",
+    ): List<LibrarySearchResult> = mutex.withLock {
+        withAutoRelogin {
+            val cleanQuery = query.trim()
+            if (cleanQuery.isBlank()) return@withAutoRelogin emptyList()
+            val doc = getHtmlDocument("/sigaa/biblioteca/processos_tecnicos/pesquisas_acervo/pesquisa_interna/buscaInternaAcervo.jsf")
+            val branches = SigaaHtmlParser.parseLibraryBranches(doc)
+            if (branches.isNotEmpty()) cachedLibraryBranches = branches
+
             val form = doc.selectFirst("form#formBuscaInternaSimples")
                 ?: doc.selectFirst("form[action*=buscaInternaAcervo]")
                 ?: throw SigaaNavigationException("Formulário de pesquisa da biblioteca não encontrado.")
-            val payload = JsfFormHelper.extractHiddenInputs(form).toMutableMap()
+
+            val payload = LinkedHashMap<String, String>()
+            form.select("input[type=hidden][name]").forEach { h ->
+                val name = h.attr("name").trim()
+                if (name.isNotBlank()) payload[name] = h.attr("value")
+            }
+
+            // Checkbox obrigatório para ativar o campo de pesquisa simples no SIGAA
+            val chkDados = form.selectFirst("input[type=checkbox][id$=checkDadosPesquisa]")
+                ?: form.selectFirst("input[type=checkbox][name*=checkDadosPesquisa]")
+            if (chkDados != null && chkDados.attr("name").isNotBlank()) {
+                payload[chkDados.attr("name")] = "on"
+            }
+
             val textInput = form.selectFirst("input[type=text][name]")
-            if (textInput != null) payload[textInput.attr("name")] = query.trim()
-            val submit = form.select("input[type=submit]").firstOrNull {
-                val v = it.attr("value").lowercase()
-                "pesquis" in v || "buscar" in v
-            } ?: form.selectFirst("input[type=submit]")
+            if (textInput != null) {
+                payload[textInput.attr("name")] = cleanQuery
+            }
+
+            // Inclui valores padrão dos selects (ordenação, registros por página, biblioteca, coleção, tipo)
+            val libSelect = form.select("select[name]").firstOrNull { sel ->
+                sel.select("option").any { "biblioteca" in it.text().lowercase() }
+            }
+            form.select("select[name]").forEach { sel ->
+                val name = sel.attr("name").trim()
+                if (name.isBlank()) return@forEach
+                if (sel == libSelect && libraryId.isNotBlank()) {
+                    payload[name] = libraryId
+                } else {
+                    val opt = sel.selectFirst("option[selected]") ?: sel.selectFirst("option")
+                    if (opt != null) payload[name] = opt.attr("value")
+                }
+            }
+
+            if (libraryId.isNotBlank()) {
+                val chkLib = form.selectFirst("input[type=checkbox][id$=checkBiblioteca]")
+                    ?: form.selectFirst("input[type=checkbox][name*=checkBiblioteca]")
+                if (chkLib != null && chkLib.attr("name").isNotBlank()) {
+                    payload[chkLib.attr("name")] = "on"
+                }
+            }
+
+            val submit = form.selectFirst("input[id$=cmdPesquisaInternaSimples]")
+                ?: form.select("input[type=submit]").firstOrNull {
+                    val v = it.attr("value").lowercase()
+                    "pesquis" in v || "buscar" in v
+                }
+                ?: form.selectFirst("input[type=submit]")
             if (submit != null && submit.attr("name").isNotBlank()) {
                 payload[submit.attr("name")] = submit.attr("value")
             }
+
             val res = postFormDocument(form.attr("action"), payload)
+            activeLibrarySearchDoc = res
             SigaaHtmlParser.parseLibrarySearchResults(res)
+        }
+    }
+
+    /**
+     * Consulta os exemplares disponíveis por biblioteca/campus de um título retornado por `searchLibraryCatalog`.
+     */
+    suspend fun getLibraryBookCopies(
+        idTitulo: String,
+        fallbackQuery: String = "",
+    ): List<LibraryBookCopy> = mutex.withLock {
+        withAutoRelogin {
+            var doc = activeLibrarySearchDoc
+            var link = doc?.selectFirst("form#formBuscaInternaAcervoBibliotecaResultado a[onclick*=\"'idTitulo':'$idTitulo'\"]")
+            if (link == null && fallbackQuery.isNotBlank()) {
+                // Reexecuta a busca se a página em memória não contiver este título
+                val searchDoc = getHtmlDocument("/sigaa/biblioteca/processos_tecnicos/pesquisas_acervo/pesquisa_interna/buscaInternaAcervo.jsf")
+                val sf = searchDoc.selectFirst("form#formBuscaInternaSimples")
+                if (sf != null) {
+                    val p = LinkedHashMap<String, String>()
+                    sf.select("input[type=hidden][name]").forEach { if (it.attr("name").isNotBlank()) p[it.attr("name")] = it.attr("value") }
+                    sf.selectFirst("input[id$=checkDadosPesquisa]")?.attr("name")?.let { p[it] = "on" }
+                    sf.selectFirst("input[type=text][name]")?.attr("name")?.let { p[it] = fallbackQuery.trim() }
+                    sf.select("select[name]").forEach { sel ->
+                        val opt = sel.selectFirst("option[selected]") ?: sel.selectFirst("option")
+                        if (opt != null && sel.attr("name").isNotBlank()) p[sel.attr("name")] = opt.attr("value")
+                    }
+                    sf.selectFirst("input[id$=cmdPesquisaInternaSimples]")?.let { p[it.attr("name")] = it.attr("value") }
+                    doc = postFormDocument(sf.attr("action"), p)
+                    activeLibrarySearchDoc = doc
+                    link = doc?.selectFirst("form#formBuscaInternaAcervoBibliotecaResultado a[onclick*=\"'idTitulo':'$idTitulo'\"]")
+                        ?: doc?.selectFirst("form#formBuscaInternaAcervoBibliotecaResultado a[onclick*=idTitulo]")
+                }
+            }
+            val form = doc?.selectFirst("form#formBuscaInternaAcervoBibliotecaResultado")
+                ?: return@withAutoRelogin emptyList()
+            val targetLink = link ?: return@withAutoRelogin emptyList()
+            val call = JsfFormHelper.parseJsfcljs(targetLink.attr("onclick")) ?: return@withAutoRelogin emptyList()
+            val payload = JsfFormHelper.buildFormPayload(form, call.params)
+            val detailDoc = postFormDocument(form.attr("action"), payload)
+            SigaaHtmlParser.parseLibraryBookCopies(detailDoc)
         }
     }
 
@@ -1765,16 +1993,59 @@ class SigaaClient(
             activeMenuState = null
             activePageDoc = null
             cachedPortalDoc = null
-            val portalDoc = getHtmlDocument("/sigaa/verPortalDiscente.do")
-            cachedPortalDoc = portalDoc
+            cachedPortalDocAtMillis = 0L
+            cachedTurmasDoc = null
+            cachedTurmasDocAtMillis = 0L
+            val portalDoc = getFreshPortalDoc(maxAgeMs = 0L)
             SigaaHtmlParser.parseStudentProfile(portalDoc, baseUrl)
         }
     }
 
+    private suspend fun getFreshPortalDoc(maxAgeMs: Long = 180_000L): Document {
+        val cached = cachedPortalDoc
+        if (cached != null && maxAgeMs > 0L && (System.currentTimeMillis() - cachedPortalDocAtMillis) < maxAgeMs) {
+            return cached
+        }
+        return getHtmlDocument("/sigaa/verPortalDiscente.do").also {
+            cachedPortalDoc = it
+            cachedPortalDocAtMillis = System.currentTimeMillis()
+        }
+    }
+
     private suspend fun navigatePortalMenu(label: String, fallbackId: String? = null): Document {
-        val portalDoc = getHtmlDocument("/sigaa/verPortalDiscente.do")
-        cachedPortalDoc = portalDoc
-        val form = portalDoc.selectFirst("form#form")
+        // Navegar pelo Portal do Discente desloca o contexto da sessão JSF fora do AVA;
+        // invalidar activeCourseId evita ViewState obsoleto ao abrir Tarefas/Turma depois.
+        activeCourseId = null
+        activeMenuState = null
+
+        suspend fun tryPost(portalDoc: Document): Document? {
+            val form = portalDoc.selectFirst("form#form") ?: return null
+            val anchor = JsfFormHelper.findAnchorByText(form, label)
+                ?: fallbackId?.let { form.selectFirst("a[id='$it']") }
+                ?: return null
+            val call = JsfFormHelper.parseJsfcljs(anchor.attr("onclick")) ?: return null
+            val payload = JsfFormHelper.buildFormPayload(form, call.params).toMutableMap()
+            payload["subsistema"] = "12100"
+            val result = postFormDocument(form.attr("action"), payload)
+            // Se o SIGAA devolveu erro de ViewState expirado ou caiu de volta no portal sem navegar, tenta fresco!
+            val bodyText = result.text()
+            if (isSessionExpiredDocument(result) ||
+                "comportamento inesperado" in bodyText.lowercase() ||
+                "viewstate" in bodyText.lowercase()
+            ) {
+                return null
+            }
+            return result
+        }
+
+        // Fast path: reutiliza Portal do Discente em cache (< 3 min), eliminando 1 GET inteiro por clique!
+        val cached = cachedPortalDoc
+        if (cached != null && (System.currentTimeMillis() - cachedPortalDocAtMillis) < 180_000L) {
+            tryPost(cached)?.let { return it }
+        }
+
+        val freshPortal = getFreshPortalDoc(maxAgeMs = 0L)
+        val form = freshPortal.selectFirst("form#form")
             ?: throw SigaaNavigationException("Formulário do Portal do Discente não encontrado.")
         val anchor = JsfFormHelper.findAnchorByText(form, label)
             ?: fallbackId?.let { form.selectFirst("a[id='$it']") }
@@ -1903,6 +2174,19 @@ class SigaaClient(
         } catch (e: IOException) {
             throw SigaaNetworkException("Falha na requisição POST $pathOrUrl", e)
         }
+    }
+
+    /**
+     * O SIGAA UNIR (JSF 1.2 / JBoss) interpreta campos de texto em `multipart/form-data`
+     * usando ISO-8859-1 (Latin-1). OkHttp `addFormDataPart(name, value)` envia UTF-8 por padrão,
+     * corrompendo acentos (`SEMINÁRIO` -> `SEMINÃ RIO`). Este helper grava os bytes em ISO-8859-1.
+     */
+    private fun MultipartBody.Builder.addLatin1FormDataPart(
+        name: String,
+        value: String,
+    ): MultipartBody.Builder {
+        val bytes = value.toByteArray(LATIN1)
+        return addFormDataPart(name, null, bytes.toRequestBody(null))
     }
 
     private suspend fun postMultipartDocument(
@@ -2494,63 +2778,224 @@ class SigaaClient(
     suspend fun getComplementaryActivities(): ComplementaryActivitySummary = mutex.withLock {
         withAutoRelogin {
             val doc = navigatePortalMenu("Registro de Atividades Curriculares Complementares")
+            activeAccListDoc = doc
             lastSessionActivityMillis = System.currentTimeMillis()
             SigaaHtmlParser.parseComplementaryActivities(doc)
         }
     }
 
+    /**
+     * Abre o formulário oficial de "Cadastrar Novo Registro" e retorna a lista dinâmica
+     * de Tipos de Atividades Curriculares Complementares do currículo do estudante.
+     */
+    suspend fun getComplementaryActivityFormSpec(): ComplementaryActivityFormSpec = mutex.withLock {
+        withAutoRelogin {
+            val listDoc = activeAccListDoc?.takeIf {
+                it.select("a[onclick]").any { a ->
+                    val t = a.text().lowercase()
+                    "cadastrar" in t || "novo registro" in t
+                }
+            } ?: navigatePortalMenu("Registro de Atividades Curriculares Complementares").also {
+                activeAccListDoc = it
+            }
+            val regLink = listDoc.select("a[onclick]").firstOrNull {
+                val t = it.text().lowercase()
+                "cadastrar" in t || "novo registro" in t
+            } ?: throw SigaaNavigationException("Opção 'Cadastrar Novo Registro' indisponível no SIGAA.")
+            val call = JsfFormHelper.parseJsfcljs(regLink.attr("onclick"))
+                ?: throw SigaaParseException("Ação de cadastro de atividade complementar inválida.")
+            val listForm = listDoc.selectFirst("form#${call.formId}") ?: listDoc.selectFirst("form")
+                ?: throw SigaaNavigationException("Formulário base de atividades complementares não encontrado.")
+            val formDoc = postFormDocument(listForm.attr("action"), JsfFormHelper.buildFullFormPayload(listForm, call.params))
+            activeAccFormDoc = formDoc
+            lastSessionActivityMillis = System.currentTimeMillis()
+            SigaaHtmlParser.parseComplementaryActivityFormSpec(formDoc)
+        }
+    }
+
+    /**
+     * Abre a tela de Detalhes de um registro de Atividade Complementar (incluindo parecer e nome do comprovante).
+     */
+    suspend fun getComplementaryActivityDetail(entryId: String): ComplementaryActivityDetail = mutex.withLock {
+        withAutoRelogin {
+            val detailDoc = openAccDetailDocUnlocked(entryId)
+            SigaaHtmlParser.parseComplementaryActivityDetail(detailDoc, entryId)
+        }
+    }
+
+    private suspend fun openAccDetailDocUnlocked(entryId: String): Document {
+        val listDoc = activeAccListDoc?.takeIf {
+            it.select("a[onclick]").any { a -> a.attr("onclick").contains("'$entryId'") }
+        } ?: navigatePortalMenu("Registro de Atividades Curriculares Complementares").also {
+            activeAccListDoc = it
+        }
+        val detailLink = listDoc.select("table.listagem a[onclick], #conteudo a[onclick]").firstOrNull { a ->
+            val oc = a.attr("onclick")
+            val t = (a.attr("title") + " " + a.text()).lowercase()
+            oc.contains("'$entryId'") && ("detalh" in t || "visualiz" in t || "detalh" in oc.lowercase())
+        } ?: listDoc.select("table.listagem a[onclick]").firstOrNull { it.attr("onclick").contains("'$entryId'") }
+            ?: throw SigaaNavigationException("Registro #$entryId não encontrado na lista do SIGAA.")
+
+        val call = JsfFormHelper.parseJsfcljs(detailLink.attr("onclick"))
+            ?: throw SigaaParseException("Ação de detalhamento inválida.")
+        val form = listDoc.selectFirst("form#${call.formId}") ?: listDoc.selectFirst("form")
+            ?: throw SigaaNavigationException("Formulário da lista de ACC não encontrado.")
+        val detailDoc = postFormDocument(form.attr("action"), JsfFormHelper.buildFullFormPayload(form, call.params))
+        activeAccDetailDoc = detailDoc
+        activeAccDetailEntryId = entryId
+        lastSessionActivityMillis = System.currentTimeMillis()
+        return detailDoc
+    }
+
+    /**
+     * Baixa o comprovante oficial (PDF/imagem) anexado a um registro de Atividade Complementar.
+     */
+    suspend fun downloadComplementaryActivityCertificate(entryId: String): DownloadedFile = mutex.withLock {
+        withAutoRelogin {
+            val detailDoc = if (activeAccDetailEntryId == entryId && activeAccDetailDoc != null) {
+                activeAccDetailDoc!!
+            } else {
+                openAccDetailDocUnlocked(entryId)
+            }
+            val fileLink = detailDoc.selectFirst("a[title*=Baixar arquivo], a[title*=Baixar], table.visualizacao a[onclick], table.formulario a[onclick]")
+                ?: throw SigaaNavigationException("Nenhum comprovante anexado a este registro.")
+            val fallbackName = fileLink.text().trim().ifBlank { "comprovante_acc_$entryId.pdf" }
+            val onclick = fileLink.attr("onclick")
+            val call = JsfFormHelper.parseJsfcljs(onclick)
+            if (call != null) {
+                val form = detailDoc.selectFirst("form#${call.formId}") ?: detailDoc.selectFirst("form")
+                    ?: throw SigaaNavigationException("Formulário de download do comprovante não encontrado.")
+                val payload = JsfFormHelper.buildFullFormPayload(form, call.params)
+                return@withAutoRelogin postFormBinary(form.attr("action"), payload, fallbackName)
+            }
+            val href = fileLink.attr("href").trim()
+            if (href.isNotBlank() && href != "#") {
+                val bytes = downloadAuthenticatedBytesInternal(href)
+                val mime = if (fallbackName.endsWith(".pdf", true)) "application/pdf" else "application/octet-stream"
+                return@withAutoRelogin DownloadedFile(fallbackName, mime, bytes)
+            }
+            throw SigaaNavigationException("Link do comprovante não reconhecido.")
+        }
+    }
+
+    /**
+     * Envia um novo registro de Atividade Curricular Complementar pelo fluxo oficial em 2 passos do SIGAA:
+     * Passo 1 (`form.jsf`): upload multipart de `form:arquivo`, `form:tipoAtividadeAutonoma` e `form:observacoes` -> `Próximo Passo >>`
+     * Passo 2 (confirmação): submete confirmação final (com senha se exigido pelo SIGAA).
+     */
     suspend fun registerComplementaryActivity(
+        typeId: String,
         description: String,
-        hours: String,
         certFileName: String? = null,
         certBytes: ByteArray? = null,
         certMime: String = "application/pdf",
     ): ActionResult = mutex.withLock {
         withAutoRelogin {
-            val listDoc = navigatePortalMenu("Registro de Atividades Curriculares Complementares")
-            val regLink = listDoc.select("a[onclick]").firstOrNull {
-                val t = it.text().lowercase()
-                "cadastrar" in t || "novo registro" in t
-            } ?: return@withAutoRelogin ActionResult(false, "Cadastro de atividades complementares indisponível nesta sessão.")
-            val call = JsfFormHelper.parseJsfcljs(regLink.attr("onclick"))
-                ?: return@withAutoRelogin ActionResult(false, "Ação de cadastro inválida.")
-            val listForm = listDoc.selectFirst("form#${call.formId}") ?: listDoc.selectFirst("form")
-                ?: return@withAutoRelogin ActionResult(false, "Formulário base não encontrado.")
-            val formDoc = postFormDocument(listForm.attr("action"), JsfFormHelper.buildFullFormPayload(listForm, call.params))
+            if (typeId.isBlank() || typeId == "0") {
+                return@withAutoRelogin ActionResult(false, "Selecione o Tipo da Atividade Curricular Complementar.")
+            }
+            if (description.isBlank()) {
+                return@withAutoRelogin ActionResult(false, "Informe a Observação / Descrição da atividade.")
+            }
+            if (certBytes == null || certBytes.isEmpty() || certFileName.isNullOrBlank()) {
+                return@withAutoRelogin ActionResult(false, "Anexe o Comprovante da Atividade (PDF ou imagem).")
+            }
+
+            // Garante Step 1 fresco
+            val formDoc = activeAccFormDoc?.takeIf {
+                it.selectFirst("select[name*=tipoAtividadeAutonoma]") != null &&
+                    it.selectFirst("input[type=file]") != null
+            } ?: run {
+                val listDoc = navigatePortalMenu("Registro de Atividades Curriculares Complementares")
+                activeAccListDoc = listDoc
+                val regLink = listDoc.select("a[onclick]").firstOrNull {
+                    val t = it.text().lowercase()
+                    "cadastrar" in t || "novo registro" in t
+                } ?: return@withAutoRelogin ActionResult(false, "Cadastro de atividades complementares indisponível nesta sessão.")
+                val call = JsfFormHelper.parseJsfcljs(regLink.attr("onclick"))
+                    ?: return@withAutoRelogin ActionResult(false, "Ação de cadastro inválida.")
+                val listForm = listDoc.selectFirst("form#${call.formId}") ?: listDoc.selectFirst("form")
+                    ?: return@withAutoRelogin ActionResult(false, "Formulário base não encontrado.")
+                postFormDocument(listForm.attr("action"), JsfFormHelper.buildFullFormPayload(listForm, call.params))
+            }
+
             val regForm = formDoc.select("form").firstOrNull {
-                it.selectFirst("input[type=file], textarea, input[type=text]") != null
+                it.selectFirst("input[type=file], select[name*=tipoAtividadeAutonoma]") != null
             } ?: return@withAutoRelogin ActionResult(false, "Formulário de registro não disponível.")
 
             val fields = JsfFormHelper.buildFullFormPayload(regForm, emptyMap()).toMutableMap()
-            regForm.selectFirst("textarea[name]")?.let { fields[it.attr("name")] = description }
-            regForm.select("input[type=text][name]").forEach { inp ->
-                val n = inp.attr("name").lowercase()
-                when {
-                    "carga" in n || "hora" in n || "ch" in n -> fields[inp.attr("name")] = hours
-                    "obs" in n || "desc" in n || "titul" in n -> fields[inp.attr("name")] = description
-                }
+            val typeSelectName = regForm.selectFirst("select[name*=tipoAtividadeAutonoma]")?.attr("name")
+                ?: regForm.selectFirst("select[name]")?.attr("name")
+            if (!typeSelectName.isNullOrBlank()) {
+                fields[typeSelectName] = typeId
             }
-            val submit = regForm.select("input[type=submit]").firstOrNull {
+            val obsInput = regForm.selectFirst("input[name*=observa], textarea[name*=observa], input[type=text][name], textarea[name]")
+            if (obsInput != null && obsInput.attr("name").isNotBlank()) {
+                fields[obsInput.attr("name")] = description.trim()
+            }
+
+            val step1Submit = regForm.select("input[type=submit]").firstOrNull {
                 val v = it.attr("value").lowercase()
-                "cadastr" in v || "submet" in v || "salvar" in v || "enviar" in v
-            } ?: regForm.selectFirst("input[type=submit]")
+                "próximo" in v || "proximo" in v || "submet" in v || "cadastr" in v || "avanç" in v
+            } ?: regForm.selectFirst("input[type=submit]:not([value*=Cancelar])")
 
             val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
-            fields.forEach { (k, v) -> multipart.addFormDataPart(k, v) }
-            val fileInputName = regForm.selectFirst("input[type=file][name]")?.attr("name")
-            if (!fileInputName.isNullOrBlank() && certBytes != null && certBytes.isNotEmpty() && !certFileName.isNullOrBlank()) {
-                multipart.addFormDataPart(fileInputName, certFileName, certBytes.toRequestBody(certMime.toMediaTypeOrNull()))
+            fields.forEach { (k, v) -> multipart.addLatin1FormDataPart(k, v) }
+            val fileInputName = regForm.selectFirst("input[type=file][name]")?.attr("name") ?: "form:arquivo"
+            multipart.addFormDataPart(fileInputName, certFileName, certBytes.toRequestBody(certMime.toMediaTypeOrNull()))
+            if (step1Submit != null && step1Submit.attr("name").isNotBlank()) {
+                multipart.addLatin1FormDataPart(step1Submit.attr("name"), step1Submit.attr("value"))
             }
-            if (submit != null && submit.attr("name").isNotBlank()) {
-                multipart.addFormDataPart(submit.attr("name"), submit.attr("value"))
-            }
-            val res = postMultipartDocument(regForm.attr("action"), multipart.build())
+
+            var res = postMultipartDocument(regForm.attr("action"), multipart.build())
             lastSessionActivityMillis = System.currentTimeMillis()
-            val err = res.select(".erros li, #painel-erros li").text().trim()
-            if (err.isNotBlank() && "sucesso" !in err.lowercase()) {
-                ActionResult(false, err)
+
+            val step1Err = res.select(".erros li, #painel-erros li, .alert-danger")
+                .map { it.text().trim() }
+                .filter { it.isNotBlank() && "sucesso" !in it.lowercase() }
+                .joinToString("\n")
+            if (step1Err.isNotBlank()) {
+                activeAccFormDoc = res
+                return@withAutoRelogin ActionResult(false, step1Err)
+            }
+
+            // Passo 2: se o SIGAA exibiu tela de confirmação ("Cadastrar" / "Confirmar" / "Submeter"), conclui automaticamente!
+            val step2Submit = res.select("input[type=submit]").firstOrNull {
+                val v = it.attr("value").lowercase()
+                ("cadastr" in v || "confirmar" in v || "submeter" in v || "enviar" in v || "finalizar" in v) &&
+                    "cancelar" !in v && "voltar" !in v
+            }
+            if (step2Submit != null) {
+                val step2Form = step2Submit.parents().firstOrNull { it.tagName().equals("form", true) }
+                    ?: res.selectFirst("form")
+                if (step2Form != null) {
+                    val step2Payload = JsfFormHelper.buildFullFormPayload(step2Form, emptyMap()).toMutableMap()
+                    val passInput = step2Form.selectFirst("input[type=password][name]")
+                    if (passInput != null && !savedPassword.isNullOrBlank()) {
+                        step2Payload[passInput.attr("name")] = savedPassword!!
+                    }
+                    if (step2Submit.attr("name").isNotBlank()) {
+                        step2Payload[step2Submit.attr("name")] = step2Submit.attr("value")
+                    }
+                    res = postFormDocument(step2Form.attr("action"), step2Payload)
+                    lastSessionActivityMillis = System.currentTimeMillis()
+                }
+            }
+
+            activeAccFormDoc = null
+            activeAccListDoc = null
+            val finalErr = res.select(".erros li, #painel-erros li, .alert-danger")
+                .map { it.text().trim() }
+                .filter { it.isNotBlank() && "sucesso" !in it.lowercase() }
+                .joinToString("\n")
+            if (finalErr.isNotBlank()) {
+                ActionResult(false, finalErr)
             } else {
-                ActionResult(true, "Atividade complementar enviada para análise da coordenação!")
+                val successMsg = res.select(".info li, #painel-mensagens li, .alert-success")
+                    .map { it.text().trim() }
+                    .firstOrNull { it.isNotBlank() }
+                    ?: "Atividade Curricular Complementar enviada para validação da coordenação!"
+                ActionResult(true, successMsg)
             }
         }
     }

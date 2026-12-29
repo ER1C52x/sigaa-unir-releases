@@ -216,6 +216,21 @@ data class CourseReference(
 )
 
 @Serializable
+data class CourseReferenceDetail(
+    val id: String,
+    val description: String,
+    val type: String,
+    val url: String? = null,
+    val details: String = "",
+    val bookAuthor: String = "",
+    val bookTitle: String = "",
+    val bookEdition: String = "",
+    val bookYear: String = "",
+    val bookQuantity: String = "",
+    val copies: List<LibraryBookCopy> = emptyList(),
+)
+
+@Serializable
 data class CourseVideo(
     val id: String,
     val title: String,
@@ -496,12 +511,32 @@ data class LibraryLoanItem(
 )
 
 @Serializable
+data class LibraryBookCopy(
+    val library: String,
+    val barcode: String = "",
+    val callNumber: String = "",
+    val materialType: String = "",
+    val collection: String = "",
+    val status: String = "",
+    val situation: String = "",
+)
+
+@Serializable
+data class LibraryBranchOption(
+    val id: String,
+    val name: String,
+)
+
+@Serializable
 data class LibrarySearchResult(
     val title: String,
     val author: String,
     val year: String,
     val callNumber: String = "",
     val availability: String = "",
+    val idTitulo: String = "",
+    val edition: String = "",
+    val quantity: String = "",
 )
 
 @Serializable
@@ -636,12 +671,16 @@ data class CurriculumStructureReport(
 
 @Serializable
 data class ComplementaryActivityEntry(
+    val id: String = "",
     val description: String,
     val category: String = "",
+    val groupLabel: String = "",
     val hours: String = "",
     val status: String = "",
     val date: String = "",
     val certificateUrl: String = "",
+    val canViewDetail: Boolean = false,
+    val canEdit: Boolean = false,
 )
 
 @Serializable
@@ -651,6 +690,38 @@ data class ComplementaryActivitySummary(
     val canRegisterNew: Boolean = true,
     val entries: List<ComplementaryActivityEntry> = emptyList(),
     val infoMessage: String = "",
+)
+
+@Serializable
+data class ComplementaryActivityTypeOption(
+    val value: String,
+    val fullLabel: String,
+    val group: String = "",
+    val title: String = "",
+    val hoursLabel: String = "",
+)
+
+@Serializable
+data class ComplementaryActivityFormSpec(
+    val studentRegistration: String = "",
+    val studentName: String = "",
+    val course: String = "",
+    val curriculum: String = "",
+    val instructions: String = "",
+    val typeOptions: List<ComplementaryActivityTypeOption> = emptyList(),
+)
+
+@Serializable
+data class ComplementaryActivityDetail(
+    val id: String = "",
+    val typeLabel: String = "",
+    val hours: String = "",
+    val description: String = "",
+    val status: String = "",
+    val feedback: String = "",
+    val certificateFileName: String = "",
+    val hasCertificate: Boolean = false,
+    val extraFields: Map<String, String> = emptyMap(),
 )
 
 @Serializable

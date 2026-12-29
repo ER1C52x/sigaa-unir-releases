@@ -159,33 +159,102 @@ fun ExpressivePullToRefresh(
 }
 
 /**
- * Botão de Atualizar no cabeçalho com rotação suave enquanto `isRefreshing` estiver ativo.
+ * Botão de Atualizar no cabeçalho com o indicador morfante M3 Expressive enquanto `isRefreshing` estiver ativo.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveRefreshIconButton(
     isRefreshing: Boolean,
     onClick: () -> Unit,
     contentDescription: String = "Atualizar",
 ) {
-    val infinite = rememberInfiniteTransition(label = "refreshBtnSpin")
-    val spin by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "refreshRotation",
-    )
-    FilledTonalIconButton(onClick = onClick) {
-        Icon(
-            imageVector = Icons.Rounded.Refresh,
-            contentDescription = contentDescription,
-            modifier = Modifier.graphicsLayer {
-                rotationZ = if (isRefreshing) spin else 0f
-            },
-        )
+    FilledTonalIconButton(onClick = onClick, enabled = !isRefreshing) {
+        AnimatedContent(
+            targetState = isRefreshing,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "refreshBtnMorph",
+        ) { loading ->
+            if (loading) {
+                LoadingIndicator(modifier = Modifier.size(22.dp))
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = contentDescription,
+                )
+            }
+        }
     }
+}
+
+private val LINK_URL_REGEX = Regex(
+    """(?i)\b((?:https?://|www\.)[^\s<>()\[\]"'{}]+)"""
+)
+
+/**
+ * Texto com detecção automática de links (`https://`, `http://`, `www.`) clicáveis
+ * usando `LinkAnnotation.Url` nativo do Compose Material 3.
+ */
+@Composable
+fun LinkifiedText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium,
+    color: Color = Color.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: androidx.compose.ui.text.style.TextOverflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+    fontWeight: FontWeight? = null,
+) {
+    val linkColor = MaterialTheme.colorScheme.primary
+    val annotated = remember(text, linkColor) {
+        androidx.compose.ui.text.buildAnnotatedString {
+            var cursor = 0
+            for (match in LINK_URL_REGEX.findAll(text)) {
+                val start = match.range.first
+                var end = match.range.last + 1
+                var rawUrl = text.substring(start, end)
+                // Remove pontuação final que normalmente não faz parte da URL (.,;:!?)
+                while (rawUrl.isNotEmpty() && rawUrl.last() in listOf('.', ',', ';', ':', '!', '?', ')')) {
+                    rawUrl = rawUrl.dropLast(1)
+                    end--
+                }
+                if (start > cursor) {
+                    append(text.substring(cursor, start))
+                }
+                val targetUrl = if (rawUrl.startsWith("http://", ignoreCase = true) || rawUrl.startsWith("https://", ignoreCase = true)) {
+                    rawUrl
+                } else {
+                    "https://$rawUrl"
+                }
+                pushLink(
+                    androidx.compose.ui.text.LinkAnnotation.Url(
+                        url = targetUrl,
+                        styles = androidx.compose.ui.text.TextLinkStyles(
+                            style = androidx.compose.ui.text.SpanStyle(
+                                color = linkColor,
+                                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        ),
+                    )
+                )
+                append(rawUrl)
+                pop()
+                cursor = end
+            }
+            if (cursor < text.length) {
+                append(text.substring(cursor))
+            }
+        }
+    }
+    Text(
+        text = annotated,
+        modifier = modifier,
+        style = style,
+        color = color,
+        maxLines = maxLines,
+        overflow = overflow,
+        fontWeight = fontWeight,
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

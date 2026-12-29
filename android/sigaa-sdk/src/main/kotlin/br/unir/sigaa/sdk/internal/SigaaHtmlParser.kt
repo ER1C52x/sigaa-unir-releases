@@ -3,6 +3,7 @@ package br.unir.sigaa.sdk.internal
 import br.unir.sigaa.sdk.*
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import java.util.Locale
 
 internal object SigaaHtmlParser {
 
@@ -691,6 +692,74 @@ internal object SigaaHtmlParser {
         return items
     }
 
+    fun parseCourseReferenceDetail(doc: Document, refId: String): CourseReferenceDetail {
+        val root = doc.selectFirst("#scroll-wrapper") ?: doc.body()
+        var description = ""
+        var type = ""
+        var url: String? = null
+        var details = ""
+        var bookAuthor = ""
+        var bookTitle = ""
+        var bookEdition = ""
+        var bookYear = ""
+        var bookQuantity = ""
+        val copies = mutableListOf<LibraryBookCopy>()
+
+        root.select("tr").forEach { tr ->
+            val cells = tr.select("> td, > th")
+            if (cells.size == 2) {
+                val label = cells[0].text().replace(":", "").trim().lowercase(Locale.ROOT)
+                val value = cells[1].text().trim()
+                when {
+                    label == "descrição" || label == "descricao" -> if (description.isBlank()) description = value
+                    label == "tipo" -> if (type.isBlank()) type = value
+                    label == "url" -> {
+                        val href = cells[1].selectFirst("a[href]")?.attr("href")?.trim() ?: value
+                        if (href.length > 8 && href != "http://" && href != "https://") url = href
+                    }
+                    label == "detalhes" -> if (details.isBlank()) details = value
+                }
+            } else if (cells.size == 5) {
+                val c0 = cells[0].text().trim()
+                if (!c0.equals("Autor", ignoreCase = true) && c0.isNotBlank() && bookTitle.isBlank()) {
+                    bookAuthor = c0
+                    bookTitle = cells[1].text().trim()
+                    bookEdition = cells[2].text().trim()
+                    bookYear = cells[3].text().trim()
+                    bookQuantity = cells[4].text().trim()
+                }
+            } else if (cells.size >= 6) {
+                val c0 = cells[0].text().trim()
+                if (!c0.equals("Biblioteca", ignoreCase = true) && c0.isNotBlank()) {
+                    copies.add(
+                        LibraryBookCopy(
+                            library = c0,
+                            barcode = cells[1].text().trim(),
+                            materialType = cells[2].text().trim(),
+                            collection = cells[3].text().trim(),
+                            status = cells[4].text().trim(),
+                            situation = cells[5].text().trim(),
+                        )
+                    )
+                }
+            }
+        }
+
+        return CourseReferenceDetail(
+            id = refId,
+            description = description.ifBlank { bookTitle },
+            type = type,
+            url = url,
+            details = details,
+            bookAuthor = bookAuthor,
+            bookTitle = bookTitle,
+            bookEdition = bookEdition,
+            bookYear = bookYear,
+            bookQuantity = bookQuantity,
+            copies = copies.distinctBy { "${it.library}|${it.barcode}|${it.callNumber}|${it.situation}" },
+        )
+    }
+
     fun parseVideos(doc: Document): List<CourseVideo> {
         val items = mutableListOf<CourseVideo>()
         doc.select("#scroll-wrapper table.listing tbody tr").forEach { tr ->
@@ -809,7 +878,10 @@ internal object SigaaHtmlParser {
 
     fun parseTasks(doc: Document): List<CourseTask> {
         val tasks = mutableListOf<CourseTask>()
-        doc.select("#scroll-wrapper table.tarefas fieldset").forEach { fieldset ->
+        val fieldsets = doc.select("#scroll-wrapper table.tarefas fieldset").ifEmpty {
+            doc.select("#scroll-wrapper fieldset").filter { it.selectFirst("table.listing") != null }
+        }
+        fieldsets.forEach { fieldset ->
             val legend = fieldset.selectFirst("legend")?.text()?.lowercase().orEmpty()
             val isGroup = "grupo" in legend
             val rows = fieldset.select("table.listing tbody > tr")
@@ -1430,25 +1502,137 @@ internal object SigaaHtmlParser {
         return loans
     }
 
+    fun parseLibraryBranches(doc: Document): List<LibraryBranchOption> {
+        val select = doc.selectFirst("form#formBuscaInternaSimples select[name]:has(option:contains(Biblioteca))")
+            ?: doc.select("select").firstOrNull { sel ->
+                sel.select("option").any { "biblioteca" in it.text().lowercase(Locale.ROOT) }
+            } ?: return emptyList()
+        return select.select("option").mapNotNull { opt ->
+            val id = opt.attr("value").trim()
+            val name = opt.text().trim()
+            if (id.isBlank() || id == "-1" || id == "0" || name.startsWith("--")) null
+            else LibraryBranchOption(id = id, name = name)
+        }.distinctBy { it.id }
+    }
+
     fun parseLibrarySearchResults(doc: Document): List<LibrarySearchResult> {
         val results = mutableListOf<LibrarySearchResult>()
-        doc.select("table.listagem tbody tr").forEach { tr ->
-            val tds = tr.select("td")
-            if (tds.size >= 2) {
-                val title = tds[0].text().trim()
-                if (title.isBlank() || "nenhum" in title.lowercase()) return@forEach
+        val resultForm = doc.selectFirst("form#formBuscaInternaAcervoBibliotecaResultado")
+        val table = resultForm?.selectFirst("table.listagem") ?: doc.selectFirst("table.listagem")
+        if (table != null) {
+            // SIGAA buscaInternaAcervo.jsf columns:
+            // [Autor, Título, Edição, Ano, Qtd., ações...]
+            table.select("tr.linhaPar, tr.linhaImpar, tbody > tr").forEach { tr ->
+                val tds = tr.select("> td")
+                if (tds.size < 4) return@forEach
+                val idTituloLink = tr.selectFirst("a[onclick*=idTitulo]")
+                val call = JsfFormHelper.parseJsfcljs(idTituloLink?.attr("onclick"))
+                val idTitulo = call?.params?.get("idTitulo").orEmpty()
+
+                val col0 = tds[0].text().trim()
+                val col1 = tds[1].text().trim()
+                val col2 = tds.getOrNull(2)?.text()?.trim().orEmpty()
+                val col3 = tds.getOrNull(3)?.text()?.trim().orEmpty()
+                val col4 = tds.getOrNull(4)?.text()?.trim().orEmpty()
+
+                // Se veio do formato oficial (Autor | Título | Edição | Ano | Qtd.)
+                val (title, author, edition, year, qty) = if (idTitulo.isNotBlank() || tds.size >= 5) {
+                    val t = col1.ifBlank { col0 }
+                    val a = if (col1.isNotBlank()) col0 else ""
+                    val yr = Regex("""\b(19|20)\d{2}\b""").find("$col3 $col2")?.value ?: col3
+                    val ed = if (col2 != yr) col2 else ""
+                    val q = Regex("""\d+""").find(col4)?.value ?: col4
+                    arrayOf(t, a, ed, yr, q)
+                } else {
+                    arrayOf(col0, col1, "", col2, col3)
+                }
+
+                if (title.isBlank() || "nenhum" in title.lowercase(Locale.ROOT) || title.equals("Título", ignoreCase = true)) {
+                    return@forEach
+                }
                 results.add(
                     LibrarySearchResult(
                         title = title,
-                        author = tds.getOrNull(1)?.text()?.trim().orEmpty(),
-                        year = tds.getOrNull(2)?.text()?.trim().orEmpty(),
-                        callNumber = tds.getOrNull(3)?.text()?.trim().orEmpty(),
-                        availability = tds.lastOrNull()?.text()?.trim().orEmpty(),
+                        author = author,
+                        year = year,
+                        callNumber = if (edition.isNotBlank()) "Ed. $edition" else "",
+                        availability = if (qty.isNotBlank()) "$qty exemplar(es)" else "",
+                        idTitulo = idTitulo,
+                        edition = edition,
+                        quantity = qty,
                     )
                 )
             }
         }
-        return results
+        return results.distinctBy { "${it.idTitulo}|${it.title}|${it.author}" }
+    }
+
+    fun parseLibraryBookCopies(doc: Document): List<LibraryBookCopy> {
+        val copies = mutableListOf<LibraryBookCopy>()
+        // Na tela de exemplares de buscaInternaAcervo.jsf:
+        // table.subFormulario contém linhas de cabeçalho de biblioteca ("Biblioteca de Rolim de Moura")
+        // seguidas de linhas de exemplar: Localização | Tipo de Material | Coleção | Status | Situação
+        var currentLibrary = ""
+        val targetTables = doc.select("table.subFormulario, table.visualizacao table, table.listagem")
+        targetTables.forEach { tbl ->
+            val tblText = tbl.text()
+            if ("Localização" !in tblText && "Código de Barras" !in tblText && "Situação" !in tblText) return@forEach
+            tbl.select("> tbody > tr, > tr").forEach { tr ->
+                val cells = tr.select("> td, > th")
+                val rowText = tr.text().replace(Regex("""\s+"""), " ").trim()
+                if (rowText.isBlank()) return@forEach
+                if (cells.size == 1) {
+                    val lower = rowText.lowercase(Locale.ROOT)
+                    if (("biblioteca" in lower || "campus" in lower || "unir" in lower || "pólo" in lower || "polo" in lower) &&
+                        "escolha a biblioteca" !in lower &&
+                        "mostrar detalhes" !in lower &&
+                        rowText.length <= 120
+                    ) {
+                        currentLibrary = rowText
+                    }
+                    return@forEach
+                }
+                val firstText = cells[0].text().trim()
+                if (firstText.equals("Localização", ignoreCase = true) ||
+                    firstText.equals("Biblioteca", ignoreCase = true) ||
+                    firstText.startsWith("Escolha a Biblioteca", ignoreCase = true) ||
+                    firstText.startsWith("Situação do Material", ignoreCase = true) ||
+                    firstText.startsWith("Número do Volume", ignoreCase = true)
+                ) {
+                    return@forEach
+                }
+
+                if (cells.size >= 6 && "biblioteca" in firstText.lowercase(Locale.ROOT)) {
+                    // Formato: Biblioteca | Código de Barras | Tipo Material | Coleção | Status | Situação
+                    copies.add(
+                        LibraryBookCopy(
+                            library = firstText,
+                            barcode = cells[1].text().trim(),
+                            materialType = cells[2].text().trim(),
+                            collection = cells[3].text().trim(),
+                            status = cells[4].text().trim(),
+                            situation = cells[5].text().trim(),
+                        )
+                    )
+                } else if (cells.size >= 5) {
+                    // Formato buscaInternaAcervo: Localização | Tipo de Material | Coleção | Status | Situação
+                    val sit = cells[4].text().trim()
+                    if (sit.isNotBlank() && "mostrar detalhes" !in firstText.lowercase(Locale.ROOT)) {
+                        copies.add(
+                            LibraryBookCopy(
+                                library = currentLibrary.ifBlank { "Acervo UNIR" },
+                                callNumber = firstText,
+                                materialType = cells[1].text().trim(),
+                                collection = cells[2].text().trim(),
+                                status = cells[3].text().trim(),
+                                situation = sit,
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        return copies.distinctBy { "${it.library}|${it.barcode}|${it.callNumber}|${it.situation}" }
     }
 
     fun parseEnrollmentReceipt(doc: Document): EnrollmentReceipt {
@@ -1471,26 +1655,51 @@ internal object SigaaHtmlParser {
 
     fun parsePortalOpportunities(doc: Document, category: String): List<PortalOpportunityItem> {
         val items = mutableListOf<PortalOpportunityItem>()
-        doc.select("table.listagem tbody tr, table.table tbody tr").forEach { tr ->
-            val tds = tr.select("> td, > th")
-            if (tds.size >= 2) {
-                val title = tds[0].text().trim()
-                if (title.isBlank() || "nenhum" in title.lowercase()) return@forEach
-                val directHref = tr.select("a[href]")
-                    .map { it.attr("href").trim() }
-                    .firstOrNull { href ->
-                        href.isNotBlank() && !href.startsWith("#") && !href.startsWith("javascript:", ignoreCase = true)
-                    }.orEmpty()
-                items.add(
-                    PortalOpportunityItem(
-                        category = category,
-                        title = title,
-                        subtitle = tds.getOrNull(1)?.text()?.trim().orEmpty(),
-                        status = tds.getOrNull(2)?.text()?.trim().orEmpty(),
-                        extraInfo = tds.drop(3).joinToString(" • ") { it.text().trim() },
-                        actionUrl = directHref,
+        val ignoredProfileLabels = setOf(
+            "matrícula", "matricula", "cpf", "nome", "vínculo do usuário", "vinculo do usuario",
+            "curso", "centro", "telefone", "e-mail", "email", "endereço", "endereco",
+            "discente", "situação", "situacao", "nível", "nivel", "ingresso", "polo",
+            "período", "periodo", "data inicial", "data final", "usuário", "usuario",
+            "identificador", "categoria", "unidade", "status",
+        )
+        doc.select("table.listagem, table.table").forEach { table ->
+            // Pula tabelas de cabeçalho/dados pessoais do discente (comuns na Biblioteca e módulos do Portal)
+            val tableClass = table.className().lowercase(Locale.ROOT)
+            if ("visualizacao" in tableClass || "formulario" in tableClass) return@forEach
+            val firstRowCells = table.selectFirst("tbody > tr, tr")?.select("> td, > th").orEmpty()
+            if (firstRowCells.size == 2 && firstRowCells[0].tagName().equals("th", ignoreCase = true)) {
+                val lbl = firstRowCells[0].text().replace(":", "").trim().lowercase(Locale.ROOT)
+                if (lbl in ignoredProfileLabels) return@forEach
+            }
+
+            table.select("tbody > tr").forEach { tr ->
+                val tds = tr.select("> td, > th")
+                if (tds.size >= 2) {
+                    val rawTitle = tds[0].text().trim()
+                    val cleanLabel = rawTitle.replace(":", "").trim().lowercase(Locale.ROOT)
+                    if (rawTitle.isBlank() || "nenhum" in cleanLabel) return@forEach
+                    // Evita vazar linhas de dados pessoais (ex.: "MATRÍCULA:", "Nome:", "CPF:", "Endereço:")
+                    if (tds.size == 2 && (rawTitle.endsWith(":") || tds[0].tagName().equals("th", ignoreCase = true)) && cleanLabel in ignoredProfileLabels) {
+                        return@forEach
+                    }
+                    // Evita linhas que sejam apenas cabeçalho repetido
+                    if (tds.all { it.tagName().equals("th", ignoreCase = true) }) return@forEach
+                    val directHref = tr.select("a[href]")
+                        .map { it.attr("href").trim() }
+                        .firstOrNull { href ->
+                            href.isNotBlank() && !href.startsWith("#") && !href.startsWith("javascript:", ignoreCase = true)
+                        }.orEmpty()
+                    items.add(
+                        PortalOpportunityItem(
+                            category = category,
+                            title = rawTitle,
+                            subtitle = tds.getOrNull(1)?.text()?.trim().orEmpty(),
+                            status = tds.getOrNull(2)?.text()?.trim().orEmpty(),
+                            extraInfo = tds.drop(3).joinToString(" • ") { it.text().trim() },
+                            actionUrl = directHref,
+                        )
                     )
-                )
+                }
             }
         }
         return items
@@ -1713,15 +1922,25 @@ internal object SigaaHtmlParser {
     fun parseComplementaryActivities(doc: Document): ComplementaryActivitySummary {
         val entries = mutableListOf<ComplementaryActivityEntry>()
         var approvedHours = ""
-        doc.select("table.listagem tbody tr").forEach { tr ->
-            if (tr.selectFirst("td.subFormulario, th.subFormulario") != null) return@forEach
+        var currentGroup = ""
+        var pendingSum = 0.0
+
+        doc.select("table.listagem tbody tr, table.listagem tr").forEach { tr ->
+            if (tr.parent()?.tagName().equals("thead", ignoreCase = true)) return@forEach
+            val subForm = tr.selectFirst("td.subFormulario, th.subFormulario")
+            if (subForm != null) {
+                val g = subForm.text().trim()
+                if (g.isNotBlank()) currentGroup = g
+                return@forEach
+            }
             val rowText = tr.text().trim()
-            if (tr.hasClass("caixaCinza") || "carga horária total aprovada" in rowText.lowercase() || "carga horaria total aprovada" in rowText.lowercase()) {
+            val rowLow = rowText.lowercase()
+            if (tr.hasClass("caixaCinza") || "carga horária total aprovada" in rowLow || "carga horaria total aprovada" in rowLow) {
                 val m = Regex("""(\d+(?:[.,]\d+)?\s*h?)""", RegexOption.IGNORE_CASE).find(rowText)
                 if (m != null) approvedHours = m.groupValues[1].trim()
                 return@forEach
             }
-            // O SIGAA UNIR usa <th> para as 5 colunas de dados dentro de <tr class="linhaPar|linhaImpar">!
+            // Ignora linha de cabeçalho (Data | Tipo | Observação / Descrição | CH | Status)
             val cells = tr.select("> th, > td").map { it.text().trim() }
             if (cells.size >= 5) {
                 val col0 = cells[0]
@@ -1729,49 +1948,189 @@ internal object SigaaHtmlParser {
                 val col2 = cells[2]
                 val col3 = cells[3]
                 val col4 = cells[4]
+                if (col0.equals("Data", true) && col1.equals("Tipo", true)) return@forEach
                 if (col0.isBlank() && col1.isBlank() && col2.isBlank()) return@forEach
-                if ("nenhum" in rowText.lowercase()) return@forEach
-                val looksLikeDateFirst = Regex("""^\d{2}/\d{2}/\d{4}$""").matches(col0)
+                if ("nenhum" in rowLow) return@forEach
+
+                // Extrai ID da ação "Detalhar Anotação" / "Visualizar Registro" e verifica se há "Alterar"
+                var entryId = ""
+                var canViewDetail = false
+                var canEdit = false
+                tr.select("a[onclick]").forEach { a ->
+                    val titleLow = (a.attr("title") + " " + a.text()).lowercase()
+                    val call = JsfFormHelper.parseJsfcljs(a.attr("onclick"))
+                    val idParam = call?.params?.get("id").orEmpty()
+                    if (idParam.isNotBlank() && entryId.isBlank()) entryId = idParam
+                    if ("detalh" in titleLow || "visualiz" in titleLow || call?.params?.keys?.any { "detalh" in it.lowercase() } == true) {
+                        canViewDetail = true
+                        if (idParam.isNotBlank()) entryId = idParam
+                    }
+                    if ("alter" in titleLow || "edit" in titleLow) {
+                        canEdit = true
+                    }
+                }
+
                 val certHref = tr.select("a[href]")
                     .map { it.attr("href").trim() }
                     .firstOrNull { href ->
                         href.isNotBlank() && !href.startsWith("#") && !href.startsWith("javascript:", ignoreCase = true)
                     }.orEmpty()
-                if (looksLikeDateFirst) {
-                    entries.add(
-                        ComplementaryActivityEntry(
-                            date = col0,
-                            category = col1,
-                            description = col2.ifBlank { col1 },
-                            hours = col3.removeSuffix("h").removeSuffix("H").trim(),
-                            status = col4,
-                            certificateUrl = certHref,
-                        )
+
+                val looksLikeDateFirst = Regex("""^\d{2}/\d{2}/\d{4}$""").matches(col0)
+                val entry = if (looksLikeDateFirst) {
+                    ComplementaryActivityEntry(
+                        id = entryId,
+                        date = col0,
+                        category = col1,
+                        groupLabel = currentGroup,
+                        description = col2.ifBlank { col1 },
+                        hours = col3.removeSuffix("h").removeSuffix("H").trim(),
+                        status = col4,
+                        certificateUrl = certHref,
+                        canViewDetail = canViewDetail || entryId.isNotBlank(),
+                        canEdit = canEdit,
                     )
                 } else {
-                    entries.add(
-                        ComplementaryActivityEntry(
-                            description = col0,
-                            category = col1,
-                            hours = col2.removeSuffix("h").removeSuffix("H").trim(),
-                            status = col3,
-                            date = col4,
-                            certificateUrl = certHref,
-                        )
+                    ComplementaryActivityEntry(
+                        id = entryId,
+                        description = col0,
+                        category = col1,
+                        groupLabel = currentGroup,
+                        hours = col2.removeSuffix("h").removeSuffix("H").trim(),
+                        status = col3,
+                        date = col4,
+                        certificateUrl = certHref,
+                        canViewDetail = canViewDetail || entryId.isNotBlank(),
+                        canEdit = canEdit,
                     )
                 }
+                val stLow = entry.status.lowercase()
+                if ("submet" in stLow || "anális" in stLow || "analis" in stLow || "aguard" in stLow) {
+                    entry.hours.replace(',', '.').toDoubleOrNull()?.let { pendingSum += it }
+                }
+                entries.add(entry)
             }
         }
+
         val canRegister = doc.select("a[onclick]").any {
             val t = it.text().lowercase()
             "cadastrar" in t || "novo registro" in t
         }
         val text = doc.selectFirst(".descricaoOperacao, #conteudo p")?.text()?.trim().orEmpty()
+        val pendingStr = if (pendingSum > 0.0) {
+            if (pendingSum % 1.0 == 0.0) "${pendingSum.toInt()}h" else String.format(Locale.ROOT, "%.1fh", pendingSum)
+        } else ""
+
         return ComplementaryActivitySummary(
             approvedHours = approvedHours,
+            pendingHours = pendingStr,
             canRegisterNew = canRegister,
-            entries = entries,
-            infoMessage = text.take(260),
+            entries = entries.distinctBy { "${it.id}|${it.date}|${it.description}|${it.hours}" },
+            infoMessage = text.take(280),
+        )
+    }
+
+    fun parseComplementaryActivityFormSpec(doc: Document): ComplementaryActivityFormSpec {
+        var registration = ""
+        var studentName = ""
+        var course = ""
+        var curriculum = ""
+
+        doc.select("table.formulario tr, table.visualizacao tr").forEach { tr ->
+            val th = tr.selectFirst("th")?.text()?.trim().orEmpty().lowercase()
+            val td = tr.selectFirst("td")?.text()?.trim().orEmpty()
+            if (th.isBlank() || td.isBlank()) return@forEach
+            when {
+                "matrícula" in th || "matricula" in th -> if (registration.isBlank()) registration = td
+                th.startsWith("nome") -> if (studentName.isBlank()) studentName = td
+                th.startsWith("curso") -> if (course.isBlank()) course = td
+                "currículo" in th || "curriculo" in th -> if (curriculum.isBlank()) curriculum = td
+            }
+        }
+
+        val options = mutableListOf<ComplementaryActivityTypeOption>()
+        val select = doc.selectFirst("select[name*=tipoAtividadeAutonoma], select[id*=tipoAtividadeAutonoma], form select")
+        select?.select("option")?.forEach { opt ->
+            val value = opt.attr("value").trim()
+            val rawLabel = opt.text().trim()
+            if (value.isBlank() || value == "0" || rawLabel.startsWith("--")) return@forEach
+
+            val hoursMatch = Regex("""\(\s*(\d+(?:[.,]\d+)?\s*h)\s*\)\s*$""", RegexOption.IGNORE_CASE).find(rawLabel)
+            val hoursLabel = hoursMatch?.groupValues?.get(1)?.replace(" ", "").orEmpty()
+            val withoutHours = if (hoursMatch != null) rawLabel.removeRange(hoursMatch.range).trim() else rawLabel
+
+            // Separa prefixo de componente (ex.: "ATIVIDADES COMPLEMENTARES - AC/GRUPO 2 - ...")
+            val afterSlash = withoutHours.substringAfter("/", withoutHours).trim()
+            val groupMatch = Regex("""^(GRUPO\s+\d+)\s*[-–:]\s*(.+)$""", RegexOption.IGNORE_CASE).find(afterSlash)
+            val group = groupMatch?.groupValues?.get(1)?.uppercase(Locale.ROOT)
+                ?: withoutHours.substringBefore("/", "Geral").trim().take(36)
+            val title = groupMatch?.groupValues?.get(2)?.trim() ?: afterSlash
+
+            options.add(
+                ComplementaryActivityTypeOption(
+                    value = value,
+                    fullLabel = rawLabel,
+                    group = group,
+                    title = title,
+                    hoursLabel = hoursLabel,
+                )
+            )
+        }
+
+        val instructions = doc.selectFirst(".descricaoOperacao")?.text()?.trim().orEmpty()
+        return ComplementaryActivityFormSpec(
+            studentRegistration = registration,
+            studentName = studentName,
+            course = course,
+            curriculum = curriculum,
+            instructions = instructions.take(420),
+            typeOptions = options,
+        )
+    }
+
+    fun parseComplementaryActivityDetail(doc: Document, entryId: String): ComplementaryActivityDetail {
+        var typeLabel = ""
+        var hours = ""
+        var description = ""
+        var status = ""
+        var feedback = ""
+        var certName = ""
+        var hasCert = false
+        val extras = LinkedHashMap<String, String>()
+
+        doc.select("table.visualizacao tr, table.formulario tr").forEach { tr ->
+            val th = tr.selectFirst("th")?.text()?.trim()?.removeSuffix(":")?.trim().orEmpty()
+            val tdEl = tr.selectFirst("td") ?: return@forEach
+            val td = tdEl.text().trim()
+            if (th.isBlank()) return@forEach
+            val thLow = th.lowercase()
+            when {
+                "tipo da atividade" in thLow -> typeLabel = td
+                "carga horária" in thLow || "carga horaria" in thLow -> hours = td
+                "observa" in thLow || "descri" in thLow -> description = td
+                "status" in thLow || "situa" in thLow -> status = td
+                "parecer" in thLow || "justificativa" in thLow || "motivo" in thLow -> feedback = td
+                "comprovante" in thLow || "arquivo" in thLow -> {
+                    val fileLink = tdEl.selectFirst("a[onclick], a[href]")
+                    certName = fileLink?.text()?.trim()?.ifBlank { td } ?: td
+                    hasCert = fileLink != null
+                }
+                td.isNotBlank() && "matrícula" !in thLow && "matricula" !in thLow && !thLow.startsWith("nome") -> {
+                    extras[th] = td
+                }
+            }
+        }
+
+        return ComplementaryActivityDetail(
+            id = entryId,
+            typeLabel = typeLabel,
+            hours = hours,
+            description = description,
+            status = status,
+            feedback = feedback,
+            certificateFileName = certName,
+            hasCertificate = hasCert,
+            extraFields = extras,
         )
     }
 

@@ -380,12 +380,16 @@ internal fun RuDedicatedModuleView(
                                                     onRefreshSipac()
                                                 }
                                             },
-                                            enabled = !isOfflineMode,
+                                            enabled = !isOfflineMode && !extracted.isExtracting && !isLoadingSipac,
                                             shape = CircleShape,
                                         ) {
-                                            Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
+                                            if ((!isOfflineMode && extracted.isExtracting) || isLoadingSipac) {
+                                                LoadingIndicator(modifier = Modifier.size(16.dp))
+                                            } else {
+                                                Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
+                                            }
                                             Spacer(Modifier.width(6.dp))
-                                            Text("Atualizar")
+                                            Text(if ((!isOfflineMode && extracted.isExtracting) || isLoadingSipac) "Atualizando..." else "Atualizar")
                                         }
                                     }
                                 }
@@ -544,9 +548,11 @@ internal fun RuDedicatedModuleView(
                                                 )
                                             }
                                         }
-                                        FilledTonalIconButton(onClick = { menuReloadNonce++ }) {
-                                            Icon(Icons.Rounded.Refresh, contentDescription = "Atualizar cardápio")
-                                        }
+                                        ExpressiveRefreshIconButton(
+                                            isRefreshing = !isOfflineMode && extracted.isExtractingMenu,
+                                            onClick = { menuReloadNonce++ },
+                                            contentDescription = "Atualizar cardápio",
+                                        )
                                     }
                                 }
                             }
@@ -683,9 +689,11 @@ internal fun RuDedicatedModuleView(
                                         trailing = "ru.unir.br/#/cardapio",
                                         modifier = Modifier.weight(1f),
                                     )
-                                    FilledTonalIconButton(onClick = { menuReloadNonce++ }) {
-                                        Icon(Icons.Rounded.Refresh, contentDescription = "Atualizar cardápio")
-                                    }
+                                    ExpressiveRefreshIconButton(
+                                        isRefreshing = !isOfflineMode && extracted.isExtractingMenu,
+                                        onClick = { menuReloadNonce++ },
+                                        contentDescription = "Atualizar cardápio",
+                                    )
                                 }
                             }
                             if (extracted.menuPdfUrl.isNotBlank()) {
@@ -800,9 +808,11 @@ internal fun RuDedicatedModuleView(
                                             Spacer(Modifier.width(6.dp))
                                             Text("Comprar Créditos (GRU)")
                                         }
-                                        FilledTonalIconButton(onClick = onRefreshSipac) {
-                                            Icon(Icons.Rounded.Refresh, contentDescription = "Atualizar saldo")
-                                        }
+                                        ExpressiveRefreshIconButton(
+                                            isRefreshing = isLoadingSipac,
+                                            onClick = onRefreshSipac,
+                                            contentDescription = "Atualizar saldo",
+                                        )
                                     }
                                 }
                             }

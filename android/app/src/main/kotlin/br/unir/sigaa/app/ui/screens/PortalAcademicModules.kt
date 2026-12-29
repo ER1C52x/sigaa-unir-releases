@@ -46,6 +46,7 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -561,10 +562,7 @@ internal fun EnrollmentAndMatrixModuleView(
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(20.dp),
-                                            strokeWidth = 2.5.dp,
-                                        )
+                                        LoadingIndicator(modifier = Modifier.size(22.dp))
                                         Text(
                                             text = "Consultando datas oficiais de Matrícula Online no calendário UNIR...",
                                             style = MaterialTheme.typography.bodySmall,
@@ -581,10 +579,7 @@ internal fun EnrollmentAndMatrixModuleView(
                                 modifier = Modifier.fillMaxWidth().height(46.dp),
                             ) {
                                 if (isLoadingEnrollment) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp,
-                                    )
+                                    LoadingIndicator(modifier = Modifier.size(18.dp))
                                 } else {
                                     Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
                                 }
@@ -971,6 +966,7 @@ internal fun EnrollmentAndMatrixModuleView(
  * Página dedicada reutilizável para Pesquisa, Extensão, Monitoria, Ações Associadas e Estágios.
  * Exibe chips de sub-seções nativas correspondentes a cada submenu real do SIGAA.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PortalDedicatedSectionView(
     report: PortalSectionReport?,
@@ -978,6 +974,7 @@ internal fun PortalDedicatedSectionView(
     fallbackSubtitle: String,
     icon: ImageVector,
     lastUpdatedLabel: String = "",
+    isRefreshing: Boolean = false,
     onOpenActionUrl: (title: String, url: String) -> Unit = { _, _ -> },
     onRefresh: () -> Unit,
 ) {
@@ -1055,10 +1052,14 @@ internal fun PortalDedicatedSectionView(
                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f),
                         )
                     }
-                    FilledTonalButton(onClick = onRefresh, shape = CircleShape) {
-                        Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
+                    FilledTonalButton(onClick = onRefresh, enabled = !isRefreshing, shape = CircleShape) {
+                        if (isRefreshing) {
+                            LoadingIndicator(modifier = Modifier.size(16.dp))
+                        } else {
+                            Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
+                        }
                         Spacer(Modifier.width(6.dp))
-                        Text("Atualizar")
+                        Text(if (isRefreshing) "Atualizando..." else "Atualizar")
                     }
                 }
             }
@@ -1167,10 +1168,12 @@ internal fun PortalDedicatedSectionView(
 /**
  * Página dedicada apenas a Bolsas & Auxílios (SAE / Cadastro Único / Declaração / Editais / SIPAC).
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ScholarshipsAndSaeView(
     saeReport: SaeAssistanceReport?,
     opportunities: List<PortalOpportunityItem>,
+    isRefreshing: Boolean = false,
     onDownloadPriorityCert: () -> Unit = {},
     onOpenWebView: (title: String, url: String) -> Unit,
     onRefresh: () -> Unit,
@@ -1197,10 +1200,14 @@ internal fun ScholarshipsAndSaeView(
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = onRefresh, shape = CircleShape) {
-                            Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
+                        FilledTonalButton(onClick = onRefresh, enabled = !isRefreshing, shape = CircleShape) {
+                            if (isRefreshing) {
+                                LoadingIndicator(modifier = Modifier.size(16.dp))
+                            } else {
+                                Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
+                            }
                             Spacer(Modifier.width(6.dp))
-                            Text("Atualizar")
+                            Text(if (isRefreshing) "Atualizando..." else "Atualizar")
                         }
                         OutlinedButton(onClick = onDownloadPriorityCert, shape = CircleShape) {
                             Icon(Icons.Rounded.PictureAsPdf, null, Modifier.size(16.dp))
@@ -1274,135 +1281,344 @@ internal fun ScholarshipsAndSaeView(
 }
 
 /**
- * Página dedicada exclusivamente ao Registro de Atividades Curriculares Complementares.
+ * Página dedicada e completa de Registro de Atividades Curriculares Complementares (ACC),
+ * espelhando nativamente /sigaa/graduacao/registro_atividade_autonoma/lista.jsf e form.jsf.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ComplementaryActivitiesDedicatedView(
     summary: ComplementaryActivitySummary?,
+    goalHours: Int = 200,
+    isRefreshing: Boolean = false,
+    isLoadingDetail: Boolean = false,
+    onChangeGoalHours: (Int) -> Unit = {},
     onOpenRegister: () -> Unit,
+    onOpenEntryDetail: (ComplementaryActivityEntry) -> Unit = {},
     onOpenCertificate: (title: String, url: String) -> Unit = { _, _ -> },
     onRefresh: () -> Unit,
 ) {
-    var targetHours by remember { mutableIntStateOf(200) }
+    val haptics = rememberSigaaHaptics()
+    var statusFilter by rememberSaveable { mutableIntStateOf(0) } // 0=Todas, 1=Aceitas, 2=Em análise, 3=Retornadas/Rejeitadas
+
     val approvedFloat = remember(summary?.approvedHours) {
         val raw = summary?.approvedHours.orEmpty()
         Regex("""(\d+(?:[.,]\d+)?)""").find(raw)?.groupValues?.get(1)?.replace(',', '.')?.toFloatOrNull() ?: 0f
     }
-    val progressRatio = (approvedFloat / targetHours.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+    val pendingFloat = remember(summary?.pendingHours) {
+        val raw = summary?.pendingHours.orEmpty()
+        Regex("""(\d+(?:[.,]\d+)?)""").find(raw)?.groupValues?.get(1)?.replace(',', '.')?.toFloatOrNull() ?: 0f
+    }
+    val safeGoal = goalHours.coerceIn(20, 600)
+    val progressRatio = (approvedFloat / safeGoal.toFloat()).coerceIn(0f, 1f)
+    val remainingHours = (safeGoal - approvedFloat).coerceAtLeast(0f)
+
+    val allEntries = summary?.entries.orEmpty()
+    val acceptedCount = remember(allEntries) { allEntries.count { "aceit" in it.status.lowercase() || "aprov" in it.status.lowercase() } }
+    val pendingCount = remember(allEntries) { allEntries.count { val s = it.status.lowercase(); "submet" in s || "anális" in s || "analis" in s || "aguard" in s } }
+    val returnedCount = remember(allEntries) { allEntries.count { val s = it.status.lowercase(); "retorn" in s || "rejeit" in s || "indef" in s || "adequa" in s } }
+
+    val filteredEntries = remember(allEntries, statusFilter) {
+        when (statusFilter) {
+            1 -> allEntries.filter { val s = it.status.lowercase(); "aceit" in s || "aprov" in s }
+            2 -> allEntries.filter { val s = it.status.lowercase(); "submet" in s || "anális" in s || "analis" in s || "aguard" in s }
+            3 -> allEntries.filter { val s = it.status.lowercase(); "retorn" in s || "rejeit" in s || "indef" in s || "adequa" in s }
+            else -> allEntries
+        }
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            ExpressiveSectionTitle("Registro de Atividades Curriculares Complementares", "${summary?.entries?.size ?: 0}")
+            ExpressiveSectionTitle("Atividades Curriculares Complementares", "${allEntries.size}")
         }
+
+        // Cartão Hero com progresso real, contagem de status e meta persistida
         item {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = summary?.infoMessage?.ifBlank { null }
-                            ?: "Envie seus certificados de eventos, cursos, projetos e atividades complementares diretamente para validação da coordenação.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Horas validadas: ${summary?.approvedHours?.ifBlank { "0h" } ?: "0h"}",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
+                                text = "Horas Aprovadas",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                             )
                             Text(
-                                text = "${(progressRatio * 100).toInt()}% de ${targetHours}h",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                text = "${summary?.approvedHours?.ifBlank { "0h" } ?: "0h"} de ${safeGoal}h",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.ExtraBold,
                             )
                         }
-                        LinearProgressIndicator(
-                            progress = { progressRatio },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(CircleShape),
-                        )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(listOf(100, 150, 200, 300)) { goal ->
-                                FilterChip(
-                                    selected = targetHours == goal,
-                                    onClick = { targetHours = goal },
-                                    label = { Text("Meta ${goal}h") },
-                                    shape = CircleShape,
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ) {
+                            Text(
+                                text = "${(progressRatio * 100).toInt()}%",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { progressRatio },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(CircleShape),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                Text("Faltam", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    text = if (remainingHours % 1f == 0f) "${remainingHours.toInt()}h" else String.format(Locale.forLanguageTag("pt-BR"), "%.1fh", remainingHours),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                Text("Em análise", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    text = if (pendingFloat > 0f) summary?.pendingHours.orEmpty() else "$pendingCount",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                Text("Aceitas", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    text = "$acceptedCount",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onOpenRegister, shape = CircleShape) {
-                            Icon(Icons.Rounded.UploadFile, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Cadastrar Certificado")
+
+                    // Seletor de meta do curso (persistido em SessionPreferences!)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf(100, 150, 200, 240, 300)) { goal ->
+                            FilterChip(
+                                selected = safeGoal == goal,
+                                onClick = { haptics.select(); onChangeGoalHours(goal) },
+                                label = { Text("Meta ${goal}h") },
+                                shape = CircleShape,
+                            )
                         }
-                        FilledTonalButton(onClick = onRefresh, shape = CircleShape) {
-                            Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { haptics.tap(); onOpenRegister() },
+                            shape = CircleShape,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Rounded.AddCircleOutline, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Atualizar")
+                            Text("Novo Registro", maxLines = 1)
+                        }
+                        FilledTonalButton(
+                            onClick = { haptics.tap(); onRefresh() },
+                            enabled = !isRefreshing,
+                            shape = CircleShape,
+                        ) {
+                            if (isRefreshing) {
+                                LoadingIndicator(modifier = Modifier.size(18.dp))
+                            } else {
+                                Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
+                            }
                         }
                     }
                 }
             }
         }
 
-        val entries = summary?.entries.orEmpty()
-        if (entries.isEmpty()) {
+        // Filtros rápidos por status
+        if (allEntries.isNotEmpty()) {
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val chips = listOf(
+                        0 to "Todas (${allEntries.size})",
+                        1 to "Aceitas ($acceptedCount)",
+                        2 to "Em análise ($pendingCount)",
+                        3 to "Retornadas ($returnedCount)",
+                    )
+                    items(chips) { (idx, label) ->
+                        FilterChip(
+                            selected = statusFilter == idx,
+                            onClick = { haptics.select(); statusFilter = idx },
+                            label = { Text(label) },
+                            shape = CircleShape,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (isLoadingDetail) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LoadingIndicator(modifier = Modifier.size(20.dp))
+                        Text("Abrindo detalhes oficiais do registro no SIGAA...", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+
+        if (filteredEntries.isEmpty()) {
             item {
                 ExpressiveEmptyState(
                     icon = Icons.Rounded.WorkspacePremium,
-                    title = "Nenhuma atividade registrada ainda",
-                    subtitle = "Toque em \"Cadastrar Certificado\" para enviar suas horas complementares ao SIGAA.",
-                    actionLabel = "Cadastrar Certificado",
-                    onAction = onOpenRegister,
+                    title = if (allEntries.isEmpty()) "Nenhuma atividade registrada ainda" else "Nenhum registro neste filtro",
+                    subtitle = if (allEntries.isEmpty()) {
+                        "Toque em \"Novo Registro\" para escolher o tipo oficial do seu currículo e enviar seu certificado ao SIGAA."
+                    } else {
+                        "Toque em \"Todas\" para visualizar seus demais registros."
+                    },
+                    actionLabel = if (allEntries.isEmpty()) "Cadastrar Novo Registro" else "Ver Todas",
+                    onAction = {
+                        if (allEntries.isEmpty()) onOpenRegister() else statusFilter = 0
+                    },
                 )
             }
         } else {
-            itemsIndexed(entries) { idx, entry ->
-                SegmentedSurfaceCard(idx, entries.size) {
+            itemsIndexed(filteredEntries, key = { idx, e -> "${e.id}_${e.date}_$idx" }) { idx, entry ->
+                val statusLow = entry.status.lowercase()
+                val (badgeBg, badgeFg) = when {
+                    "aceit" in statusLow || "aprov" in statusLow ->
+                        MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+                    "retorn" in statusLow || "rejeit" in statusLow || "indef" in statusLow ->
+                        MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+                    else ->
+                        MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+                }
+                SegmentedSurfaceCard(
+                    index = idx,
+                    totalCount = filteredEntries.size,
+                    onClick = {
+                        haptics.tap()
+                        if (entry.id.isNotBlank() || entry.canViewDetail) {
+                            onOpenEntryDetail(entry)
+                        } else if (entry.certificateUrl.isNotBlank()) {
+                            onOpenCertificate(entry.description, entry.certificateUrl)
+                        }
+                    },
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(entry.description, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        if (entry.hours.isNotBlank()) {
-                            StatusPill("${entry.hours}h", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (entry.status.isNotBlank()) {
+                                StatusPill(entry.status, badgeBg, badgeFg)
+                            }
+                            if (entry.hours.isNotBlank()) {
+                                StatusPill(
+                                    "${entry.hours}h",
+                                    MaterialTheme.colorScheme.secondaryContainer,
+                                    MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
+                        if (entry.date.isNotBlank()) {
+                            Text(
+                                text = entry.date,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
-                    if (entry.status.isNotBlank() || entry.date.isNotBlank()) {
-                        Spacer(Modifier.height(4.dp))
+
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = entry.description,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (entry.category.isNotBlank()) {
+                        Spacer(Modifier.height(3.dp))
                         Text(
-                            listOf(entry.category, entry.status, entry.date).filter { it.isNotBlank() }.joinToString(" • "),
+                            text = entry.category,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (entry.certificateUrl.isNotBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { onOpenCertificate(entry.description, entry.certificateUrl) },
-                            shape = CircleShape,
-                        ) {
-                            Icon(Icons.Rounded.PictureAsPdf, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Ver / Baixar Comprovante")
-                        }
+
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (entry.id.isNotBlank() || entry.canViewDetail) {
+                                "Toque para ver detalhes e comprovante"
+                            } else {
+                                entry.groupLabel.ifBlank { "Atividade Complementar" }
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = "Ver detalhes",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
             }
@@ -1410,21 +1626,229 @@ internal fun ComplementaryActivitiesDedicatedView(
     }
 }
 
+/**
+ * Modal de Detalhes completos de um registro de ACC (com Parecer + Visualizar/Baixar Comprovante PDF).
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun ComplementaryActivityDetailSheet(
+    detail: ComplementaryActivityDetail,
+    isDownloadingCert: Boolean,
+    onPreviewCertificate: (entryId: String) -> Unit,
+    onDownloadCertificate: (entryId: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val haptics = rememberSigaaHaptics()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Detalhes do Registro",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (detail.status.isNotBlank()) {
+                    val low = detail.status.lowercase()
+                    val bg = when {
+                        "aceit" in low || "aprov" in low -> MaterialTheme.colorScheme.primaryContainer
+                        "retorn" in low || "rejeit" in low -> MaterialTheme.colorScheme.errorContainer
+                        else -> MaterialTheme.colorScheme.tertiaryContainer
+                    }
+                    val fg = when {
+                        "aceit" in low || "aprov" in low -> MaterialTheme.colorScheme.onPrimaryContainer
+                        "retorn" in low || "rejeit" in low -> MaterialTheme.colorScheme.onErrorContainer
+                        else -> MaterialTheme.colorScheme.onTertiaryContainer
+                    }
+                    StatusPill(detail.status, bg, fg)
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (detail.description.isNotBlank()) {
+                        Text("Observação / Descrição", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text(detail.description, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (detail.hours.isNotBlank()) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        AccDetailInfoRow("Carga Horária Desenvolvida", detail.hours)
+                    }
+                    if (detail.typeLabel.isNotBlank()) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        Text("Tipo no Currículo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text(detail.typeLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (detail.feedback.isNotBlank()) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        Text("Parecer da Coordenação", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                        Text(detail.feedback, style = MaterialTheme.typography.bodySmall)
+                    }
+                    detail.extraFields.forEach { (k, v) ->
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        AccDetailInfoRow(k, v)
+                    }
+                }
+            }
+
+            if (detail.hasCertificate || detail.certificateFileName.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(Icons.Rounded.PictureAsPdf, null, tint = MaterialTheme.colorScheme.primary)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Comprovante Anexado", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = detail.certificateFileName.ifBlank { "comprovante.pdf" },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        if (detail.hasCertificate) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Button(
+                                    onClick = { haptics.tap(); onPreviewCertificate(detail.id) },
+                                    enabled = !isDownloadingCert,
+                                    shape = CircleShape,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    if (isDownloadingCert) {
+                                        LoadingIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
+                                    } else {
+                                        Icon(Icons.Rounded.Visibility, null, Modifier.size(16.dp))
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Visualizar")
+                                }
+                                FilledTonalButton(
+                                    onClick = { haptics.tap(); onDownloadCertificate(detail.id) },
+                                    enabled = !isDownloadingCert,
+                                    shape = CircleShape,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    if (isDownloadingCert) {
+                                        LoadingIndicator(modifier = Modifier.size(18.dp))
+                                    } else {
+                                        Icon(Icons.Rounded.Download, null, Modifier.size(16.dp))
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Baixar")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = { haptics.tap(); onDismiss() },
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Fechar")
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccDetailInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.45f),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.55f),
+        )
+    }
+}
+
+/**
+ * Formulário nativo completo de Cadastro de Atividade Curricular Complementar,
+ * fiel ao SIGAA UNIR (/sigaa/graduacao/registro_atividade_autonoma/form.jsf):
+ * Comprovante (arquivo com pré-visualização) + Tipo Oficial do Currículo (buscável) + Observação / Descrição.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun RegisterComplementaryActivitySheet(
+    formSpec: ComplementaryActivityFormSpec?,
+    isLoadingSpec: Boolean,
     isSubmitting: Boolean,
+    onReloadSpec: () -> Unit,
+    onPreviewLocalFile: (Uri, String) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
-    onSubmit: (description: String, hours: String, certUri: Uri?) -> Unit,
+    onSubmit: (typeId: String, description: String, certUri: Uri?) -> Unit,
 ) {
+    val haptics = rememberSigaaHaptics()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var selectedType by remember { mutableStateOf<ComplementaryActivityTypeOption?>(null) }
+    var showTypePicker by remember { mutableStateOf(false) }
+    var typeSearchQuery by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var hours by remember { mutableStateOf("") }
     var certUri by remember { mutableStateOf<Uri?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> certUri = uri }
+    var certDisplayName by remember { mutableStateOf("") }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            certUri = uri
+            certDisplayName = runCatching {
+                context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/').orEmpty()
+        }
+    }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSubmitting) onDismiss() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Column(
             modifier = Modifier
@@ -1436,55 +1860,327 @@ internal fun RegisterComplementaryActivitySheet(
         ) {
             Text("Registrar Atividade Complementar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
-                "Envie a descrição, carga horária e o certificado em PDF para solicitação de validação no SIGAA.",
+                text = formSpec?.instructions?.ifBlank { null }
+                    ?: "A solicitação será enviada ao coordenador do curso para validação (pode ser aceita, retornada para adequação ou rejeitada).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            if (!formSpec?.curriculum.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Currículo ${formSpec?.curriculum}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        if (!formSpec?.course.isNullOrBlank()) {
+                            Text(
+                                text = formSpec!!.course,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 1. Seletor de Tipo da Atividade Curricular Complementar (dinâmico do currículo!)
+            Text(
+                text = "1. Tipo da Atividade Curricular Complementar *",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            if (isLoadingSpec) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        LoadingIndicator(modifier = Modifier.size(22.dp))
+                        Text("Carregando tipos oficiais do seu currículo no SIGAA...", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            } else if (formSpec == null || formSpec.typeOptions.isEmpty()) {
+                OutlinedButton(
+                    onClick = { haptics.tap(); onReloadSpec() },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Recarregar tipos de atividade do SIGAA")
+                }
+            } else {
+                Surface(
+                    onClick = { if (!isSubmitting) { haptics.tap(); showTypePicker = true } },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (selectedType != null) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                    else MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (selectedType != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (selectedType == null) {
+                                Text(
+                                    text = "Toque para escolher o tipo oficial (${formSpec.typeOptions.size} opções)",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (selectedType!!.group.isNotBlank()) {
+                                        StatusPill(selectedType!!.group, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
+                                    }
+                                    if (selectedType!!.hoursLabel.isNotBlank()) {
+                                        StatusPill("CH: ${selectedType!!.hoursLabel}", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = selectedType!!.title.ifBlank { selectedType!!.fullLabel },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = "Escolher tipo")
+                    }
+                }
+            }
+
+            // 2. Comprovante da Atividade (obrigatório no SIGAA) com pré-visualização e troca rápida
+            Text(
+                text = "2. Comprovante da Atividade *",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            if (certUri == null) {
+                OutlinedButton(
+                    onClick = { haptics.tap(); picker.launch(arrayOf("application/pdf", "image/*")) },
+                    enabled = !isSubmitting,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(14.dp),
+                ) {
+                    Icon(Icons.Rounded.AttachFile, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Selecionar certificado / declaração (PDF ou imagem)",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                            Column(Modifier.weight(1f)) {
+                                Text("Arquivo selecionado", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = certDisplayName.ifBlank { "Arquivo selecionado" },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilledTonalButton(
+                                onClick = {
+                                    haptics.tap()
+                                    certUri?.let { onPreviewLocalFile(it, certDisplayName.ifBlank { "Comprovante" }) }
+                                },
+                                enabled = !isSubmitting,
+                                shape = CircleShape,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Rounded.Visibility, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Visualizar")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    haptics.tap()
+                                    picker.launch(arrayOf("application/pdf", "image/*"))
+                                },
+                                enabled = !isSubmitting,
+                                shape = CircleShape,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Rounded.SwapHoriz, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Trocar")
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Observação / Descrição (obrigatório no SIGAA)
+            Text(
+                text = "3. Observação / Descrição *",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
             )
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("Descrição da atividade / evento *") },
+                placeholder = { Text("Ex.: Curso EAD de Fitopatologia I pela BookPlay (80h)") },
                 minLines = 2,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                value = hours,
-                onValueChange = { hours = it.filter { c -> c.isDigit() } },
-                label = { Text("Carga horária (horas) *") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedButton(
-                onClick = { picker.launch(arrayOf("application/pdf", "image/*")) },
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Rounded.AttachFile, null)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    if (certUri != null) "Certificado: ${certUri?.lastPathSegment?.takeLast(24)}"
-                    else "Anexar Certificado (PDF ou imagem)"
-                )
-            }
+
             Button(
-                onClick = { onSubmit(description, hours, certUri) },
-                enabled = !isSubmitting && description.isNotBlank() && hours.isNotBlank(),
+                onClick = {
+                    haptics.confirm()
+                    selectedType?.let { onSubmit(it.value, description.trim(), certUri) }
+                },
+                enabled = !isSubmitting && selectedType != null && description.isNotBlank() && certUri != null,
                 shape = CircleShape,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
             ) {
                 if (isSubmitting) {
                     LoadingIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary)
                     Spacer(Modifier.width(8.dp))
-                    Text("Enviando ao SIGAA...")
+                    Text("Enviando (2 passos) ao SIGAA...")
                 } else {
                     Icon(Icons.Rounded.UploadFile, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Enviar Registro")
+                    Text("Enviar Solicitação ao SIGAA")
                 }
             }
             Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    // Modal buscável de seleção do Tipo da Atividade Curricular Complementar
+    if (showTypePicker && formSpec != null) {
+        val filteredTypes = remember(formSpec.typeOptions, typeSearchQuery) {
+            val q = java.text.Normalizer.normalize(typeSearchQuery.trim(), java.text.Normalizer.Form.NFD)
+                .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+                .lowercase(Locale.ROOT)
+            if (q.isBlank()) formSpec.typeOptions
+            else formSpec.typeOptions.filter { opt ->
+                val norm = java.text.Normalizer.normalize(opt.fullLabel, java.text.Normalizer.Form.NFD)
+                    .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+                    .lowercase(Locale.ROOT)
+                q.split(" ").filter { it.isNotBlank() }.all { it in norm }
+            }
+        }
+        ModalBottomSheet(
+            onDismissRequest = { showTypePicker = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = { BottomSheetDefaults.DragHandle() },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.84f)
+                    .padding(horizontal = 16.dp)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Tipo da Atividade Complementar",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                OutlinedTextField(
+                    value = typeSearchQuery,
+                    onValueChange = { typeSearchQuery = it },
+                    placeholder = { Text("Filtrar (ex.: curso, evento, monitoria, grupo 2...)") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    trailingIcon = {
+                        if (typeSearchQuery.isNotEmpty()) {
+                            IconButton(onClick = { typeSearchQuery = "" }) {
+                                Icon(Icons.Rounded.Clear, contentDescription = "Limpar")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(bottom = 20.dp),
+                ) {
+                    itemsIndexed(filteredTypes, key = { _, o -> o.value }) { idx, opt ->
+                        val isSelected = selectedType?.value == opt.value
+                        SegmentedSurfaceCard(
+                            index = idx,
+                            totalCount = filteredTypes.size,
+                            onClick = {
+                                haptics.select()
+                                selectedType = opt
+                                showTypePicker = false
+                            },
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (opt.group.isNotBlank()) {
+                                        StatusPill(
+                                            opt.group,
+                                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                                            if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                    }
+                                    if (opt.hoursLabel.isNotBlank()) {
+                                        StatusPill(opt.hoursLabel, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+                                    }
+                                }
+                                if (isSelected) {
+                                    Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = opt.title.ifBlank { opt.fullLabel },
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1580,17 +2276,23 @@ internal fun CalendarTabView(
 internal fun LibraryTabView(
     loans: List<LibraryLoanItem>,
     searchResults: List<LibrarySearchResult>,
+    libraryBranches: List<LibraryBranchOption> = emptyList(),
+    hasSearchedLibrary: Boolean = false,
+    isSearchingLibrary: Boolean = false,
     extraReport: PortalSectionReport? = null,
     isActionBusy: Boolean,
     onOpenDigitalLibrary: () -> Unit,
     onDownloadClearancePdf: () -> Unit = {},
     onRefreshLoans: () -> Unit,
     onRenewAll: () -> Unit,
-    onSearch: (String) -> Unit,
+    onSearch: (query: String, libraryId: String) -> Unit,
+    onOpenBookCopies: (LibrarySearchResult) -> Unit = {},
 ) {
-    var query by remember { mutableStateOf("") }
+    val haptics = rememberSigaaHaptics()
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedBranchId by rememberSaveable { mutableStateOf("") }
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Biblioteca Digital UNIR + Quitação PDF integrados na aba Biblioteca!
@@ -1642,63 +2344,123 @@ internal fun LibraryTabView(
             }
         }
 
-        extraReport?.sections.orEmpty().forEach { group ->
-            item(key = "lib_ext_${group.heading}") {
-                ExpressiveSectionTitle(group.heading, "${group.items.size}")
+        // Pesquisa real no Acervo UNIR (buscaInternaAcervo.jsf) com filtro por campus
+        item { ExpressiveSectionTitle("Pesquisar no Acervo UNIR", if (searchResults.isNotEmpty()) "${searchResults.size}" else "") }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = { Text("Título, autor ou assunto do livro") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f),
+                    )
+                    FilledIconButton(
+                        onClick = { haptics.tap(); onSearch(query.trim(), selectedBranchId) },
+                        enabled = query.isNotBlank() && !isSearchingLibrary,
+                    ) {
+                        if (isSearchingLibrary) {
+                            LoadingIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary)
+                        } else {
+                            Icon(Icons.Rounded.Search, contentDescription = "Buscar no acervo")
+                        }
+                    }
+                }
+                if (libraryBranches.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            FilterChip(
+                                selected = selectedBranchId.isBlank(),
+                                onClick = {
+                                    haptics.select()
+                                    selectedBranchId = ""
+                                    if (query.isNotBlank() && hasSearchedLibrary) onSearch(query.trim(), "")
+                                },
+                                label = { Text("Todos os campi") },
+                                shape = CircleShape,
+                            )
+                        }
+                        items(libraryBranches, key = { it.id }) { branch ->
+                            val shortName = branch.name.substringAfter(" - ").ifBlank { branch.name }
+                            FilterChip(
+                                selected = selectedBranchId == branch.id,
+                                onClick = {
+                                    haptics.select()
+                                    selectedBranchId = branch.id
+                                    if (query.isNotBlank() && hasSearchedLibrary) onSearch(query.trim(), branch.id)
+                                },
+                                label = { Text(shortName, maxLines = 1) },
+                                shape = CircleShape,
+                            )
+                        }
+                    }
+                }
             }
-            if (group.items.isEmpty()) {
-                item(key = "lib_empty_${group.heading}") {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        }
+        if (isSearchingLibrary) {
+            item {
+                ExpressiveLoadingState("Pesquisando no acervo oficial da UNIR...")
+            }
+        } else if (searchResults.isNotEmpty()) {
+            itemsIndexed(searchResults.take(35), key = { idx, b -> "${b.idTitulo}_${b.title}_$idx" }) { idx, book ->
+                SegmentedSurfaceCard(
+                    index = idx,
+                    totalCount = searchResults.take(35).size,
+                    onClick = {
+                        haptics.tap()
+                        onOpenBookCopies(book)
+                    },
+                ) {
+                    Text(book.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    if (book.author.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(book.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    val meta = listOf(book.year, book.callNumber, book.availability).filter { it.isNotBlank() }.joinToString(" • ")
+                    if (meta.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = group.statusMessage.ifBlank { "Nenhum registro encontrado." },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(14.dp),
+                            text = "Toque para ver disponibilidade por campus",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = "Ver exemplares",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
-            } else {
-                itemsIndexed(group.items.take(15), key = { idx, it -> "lib_${group.heading}_${it.title}_$idx" }) { idx, item ->
-                    SegmentedSurfaceCard(idx, group.items.take(15).size) {
-                        Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        if (item.subtitle.isNotBlank()) Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (item.status.isNotBlank()) Text(item.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                    }
+            }
+        } else if (hasSearchedLibrary) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Nenhum título encontrado para \"$query\" no filtro selecionado.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(14.dp),
+                    )
                 }
             }
         }
 
-        item { ExpressiveSectionTitle("Pesquisar no Acervo Físico UNIR") }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text("Título ou assunto do livro") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f),
-                )
-                FilledIconButton(onClick = { onSearch(query) }, enabled = query.isNotBlank()) {
-                    Icon(Icons.Rounded.Search, contentDescription = "Buscar")
-                }
-            }
-        }
-        if (searchResults.isNotEmpty()) {
-            itemsIndexed(searchResults.take(25)) { idx, book ->
-                SegmentedSurfaceCard(idx, searchResults.take(25).size) {
-                    Text(book.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    if (book.author.isNotBlank()) Text(book.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (book.callNumber.isNotBlank() || book.year.isNotBlank()) {
-                        Text(listOf(book.year, book.callNumber, book.availability).filter { it.isNotBlank() }.joinToString(" • "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-            }
-        }
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1739,6 +2501,136 @@ internal fun LibraryTabView(
                     Text(loan.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text("Devolução: ${loan.dueDate} • Código: ${loan.barcode}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
+            }
+        }
+
+        extraReport?.sections.orEmpty().forEach { group ->
+            item(key = "lib_ext_${group.heading}") {
+                ExpressiveSectionTitle(group.heading, "${group.items.size}")
+            }
+            if (group.items.isEmpty()) {
+                item(key = "lib_empty_${group.heading}") {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = group.statusMessage.ifBlank { "Nenhum registro encontrado." },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(14.dp),
+                        )
+                    }
+                }
+            } else {
+                itemsIndexed(group.items.take(15), key = { idx, it -> "lib_${group.heading}_${it.title}_$idx" }) { idx, item ->
+                    SegmentedSurfaceCard(idx, group.items.take(15).size) {
+                        Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        if (item.subtitle.isNotBlank()) Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (item.status.isNotBlank()) Text(item.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Modal que mostra os exemplares físicos de um livro em cada campus/biblioteca da UNIR.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun LibraryBookCopiesSheet(
+    book: LibrarySearchResult,
+    copies: List<LibraryBookCopy>,
+    isLoading: Boolean,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 600.dp)
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(book.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (book.author.isNotBlank()) {
+                Text(book.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            val meta = listOf(book.year, book.callNumber, book.availability).filter { it.isNotBlank() }.joinToString(" • ")
+            if (meta.isNotBlank()) {
+                Text(meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            }
+            HorizontalDivider()
+            if (isLoading) {
+                ExpressiveLoadingState("Consultando exemplares por campus na UNIR...")
+            } else if (copies.isEmpty()) {
+                ExpressiveEmptyState(
+                    icon = Icons.AutoMirrored.Rounded.MenuBook,
+                    title = "Nenhum exemplar físico listado",
+                    subtitle = "Não encontramos exemplares físicos ativos para este título no momento.",
+                )
+            } else {
+                Text(
+                    text = "Exemplares por Campus (${copies.size})",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f, fill = false),
+                ) {
+                    itemsIndexed(copies) { idx, copy ->
+                        val isAvailable = "dispon" in copy.situation.lowercase(Locale.ROOT)
+                        SegmentedSurfaceCard(idx, copies.size) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = copy.library.ifBlank { "Biblioteca UNIR" },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                StatusPill(
+                                    text = copy.situation.ifBlank { "Consultar" },
+                                    containerColor = if (isAvailable) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = if (isAvailable) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                            }
+                            val details = listOfNotNull(
+                                copy.callNumber.takeIf { it.isNotBlank() }?.let { "Localização: $it" },
+                                copy.barcode.takeIf { it.isNotBlank() }?.let { "Cód. Barras: $it" },
+                                copy.collection.takeIf { it.isNotBlank() },
+                                copy.status.takeIf { it.isNotBlank() },
+                            ).joinToString(" • ")
+                            if (details.isNotBlank()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Fechar")
             }
         }
     }

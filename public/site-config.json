@@ -12,8 +12,8 @@
   "noticeBanner": {
     "enabled": true,
     "type": "info",
-    "title": "Transparência total na v4.9.0",
-    "message": "Código-fonte aberto no GitHub, coleta 100% anônima (zero nome/curso) com exclusão automática em 30 dias, botão para apagar dados e aba Perfil reorganizada."
+    "title": "Nova versão v4.11.1 disponível",
+    "message": "Atividades Complementares completas, busca no acervo da Biblioteca por campus, links clicáveis, pré-visualização de arquivos, carregamento mais rápido e correções importantes."
   },
   "features": [
     {
@@ -49,6 +49,28 @@
   ],
   "screenshots": [],
   "releases": [
+    {
+      "versionName": "4.11.1",
+      "versionCode": 30,
+      "date": "29/12/2026",
+      "highlights": [
+        "Menu completo de Atividades Complementares (ACC): barra de progresso de horas com meta personalizável, filtros por status (Aceitas, Em Análise, Rejeitadas), detalhes de cada registro, abertura/download do certificado em PDF e envio completo de novos certificados direto pelo app.",
+        "Busca no acervo da Biblioteca e consulta de exemplares por campus: pesquise livros diretamente no acervo oficial da UNIR com filtro por biblioteca/campus e toque em qualquer obra para ver a disponibilidade de exemplares em cada campus.",
+        "Consulta de disponibilidade nas Referências das disciplinas: ao tocar em um livro em Materiais → Referências, o app consulta os exemplares disponíveis nas bibliotecas da UNIR (com busca automática no acervo caso a referência não tenha vínculo direto).",
+        "Links clicáveis nos conteúdos das disciplinas: URLs digitadas pelos professores em Plano de Curso, Programa, Tópicos de Aula, Conteúdos, Notícias, Materiais e Atividades agora abrem com um toque.",
+        "Pré-visualização de arquivo antes do envio: ao anexar um PDF ou imagem em Atividades Complementares ou Tarefas, agora é possível visualizar o arquivo escolhido e trocá-lo facilmente antes de enviar.",
+        "Tela Inicial personalizável: escolha quais cartões exibir no início (Integralização, Aula Agora, Horários e Destaques) pelo menu de personalização.",
+        "Carregamento mais rápido e sincronização adaptativa: cache em disco para fotos de perfil, prioridade automática para ações do usuário sobre sincronizações em segundo plano e sincronização inteligente adaptativa.",
+        "Padronização visual Material 3 Expressive: todos os indicadores de carregamento do app agora usam o novo LoadingIndicator dinâmico do Material 3 Expressive, incluindo animação nos botões de atualizar em todas as telas."
+      ],
+      "fixes": [
+        "Acentos e caracteres especiais ao enviar formulários: corrigida a codificação (ISO-8859-1) em todos os envios com anexo (certificados de Atividades Complementares, perfil do discente, foto, tarefas e caixa postal), evitando textos corrompidos ao salvar.",
+        "Tarefas que sumiam na Turma Virtual: corrigido o problema em que a aba Atividades → Tarefas aparecia vazia mesmo havendo tarefas cadastradas (isolamento de erros por subseção e validação do estado da turma no SIGAA).",
+        "Dados pessoais vazando na Biblioteca: corrigido o filtro das abas Histórico, Situação & Quitação e Vínculos para não exibir dados cadastrais do aluno (matrícula, CPF, endereço) como itens da lista.",
+        "Troca entre disciplinas: corrigido o bug em que, ao sair de uma disciplina e abrir outra, o app continuava exibindo o conteúdo da disciplina anterior.",
+        "Feedback ao enviar certificados (ACC): o modal de envio agora permanece aberto exibindo o indicador de carregamento no botão até o SIGAA confirmar o cadastro."
+      ]
+    },
     {
       "versionName": "4.9.0",
       "versionCode": 27,

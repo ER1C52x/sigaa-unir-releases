@@ -1,10 +1,12 @@
 package br.unir.sigaa.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -13,13 +15,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.unir.sigaa.app.IncomingSharedFile
+import br.unir.sigaa.app.ui.components.SegmentedSurfaceCard
+import br.unir.sigaa.app.ui.components.StatusPill
 import br.unir.sigaa.app.ui.components.rememberSigaaHaptics
+import br.unir.sigaa.sdk.ComplementaryActivityFormSpec
+import br.unir.sigaa.sdk.ComplementaryActivityTypeOption
 import br.unir.sigaa.sdk.CourseSummary
 import br.unir.sigaa.sdk.CourseTask
+import java.text.Normalizer
+import java.util.Locale
 
 /**
  * Sheet exibido quando o usuário compartilha um PDF ou imagem de outro app (WhatsApp, Galeria,
@@ -30,9 +37,12 @@ import br.unir.sigaa.sdk.CourseTask
 fun IncomingSharedFileSheet(
     sharedFile: IncomingSharedFile,
     currentCourses: List<CourseSummary>,
+    complementaryFormSpec: ComplementaryActivityFormSpec? = null,
+    isLoadingComplementaryForm: Boolean = false,
+    onLoadComplementaryFormSpec: () -> Unit = {},
     onLoadTasks: suspend (CourseSummary) -> List<CourseTask>,
     onSubmitToTask: (CourseSummary, taskId: String, comment: String) -> Unit,
-    onSubmitAsComplementary: (description: String, hours: String) -> Unit,
+    onSubmitAsComplementary: (typeId: String, description: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val haptics = rememberSigaaHaptics()
@@ -43,7 +53,9 @@ fun IncomingSharedFileSheet(
     var selectedTask by remember { mutableStateOf<CourseTask?>(null) }
     var comment by remember { mutableStateOf("") }
     var compDescription by remember { mutableStateOf(sharedFile.displayName.substringBeforeLast('.')) }
-    var compHours by remember { mutableStateOf("") }
+    var selectedCompType by remember { mutableStateOf<ComplementaryActivityTypeOption?>(null) }
+    var showTypePicker by remember { mutableStateOf(false) }
+    var typeSearchQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(selectedCourse, mode) {
         if (mode == 0 && selectedCourse != null) {
@@ -51,6 +63,8 @@ fun IncomingSharedFileSheet(
             tasks = onLoadTasks(selectedCourse!!).filter { it.canSubmit }
             selectedTask = tasks.firstOrNull()
             loadingTasks = false
+        } else if (mode == 1 && complementaryFormSpec == null) {
+            onLoadComplementaryFormSpec()
         }
     }
 
@@ -193,28 +207,85 @@ fun IncomingSharedFileSheet(
                     }
                 }
             } else {
+                Text("1. Tipo da Atividade Curricular Complementar *", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                if (isLoadingComplementaryForm) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LoadingIndicator(modifier = Modifier.size(20.dp))
+                        Text("Carregando tipos oficiais do seu currículo...", style = MaterialTheme.typography.bodySmall)
+                    }
+                } else if (complementaryFormSpec == null || complementaryFormSpec.typeOptions.isEmpty()) {
+                    OutlinedButton(
+                        onClick = { haptics.tap(); onLoadComplementaryFormSpec() },
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Carregar tipos oficiais do SIGAA")
+                    }
+                } else {
+                    Surface(
+                        onClick = { haptics.tap(); showTypePicker = true },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selectedCompType != null) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(
+                            1.dp,
+                            if (selectedCompType != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                if (selectedCompType == null) {
+                                    Text(
+                                        "Toque para escolher o tipo (${complementaryFormSpec.typeOptions.size} opções)",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                } else {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        if (selectedCompType!!.group.isNotBlank()) {
+                                            StatusPill(selectedCompType!!.group, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
+                                        }
+                                        if (selectedCompType!!.hoursLabel.isNotBlank()) {
+                                            StatusPill("CH: ${selectedCompType!!.hoursLabel}", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+                                        }
+                                    }
+                                    Text(
+                                        selectedCompType!!.title.ifBlank { selectedCompType!!.fullLabel },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = compDescription,
                     onValueChange = { compDescription = it },
-                    label = { Text("Descrição da Atividade Complementar") },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = compHours,
-                    onValueChange = { compHours = it },
-                    label = { Text("Carga Horária (horas)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
+                    label = { Text("2. Observação / Descrição *") },
+                    minLines = 2,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(
                     onClick = {
+                        val chosen = selectedCompType ?: return@Button
                         haptics.confirm()
-                        onSubmitAsComplementary(compDescription.trim(), compHours.trim())
+                        onSubmitAsComplementary(chosen.value, compDescription.trim())
                     },
-                    enabled = compDescription.isNotBlank() && compHours.isNotBlank(),
+                    enabled = selectedCompType != null && compDescription.isNotBlank(),
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
@@ -224,6 +295,75 @@ fun IncomingSharedFileSheet(
                 }
             }
             Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    if (showTypePicker && complementaryFormSpec != null) {
+        val filtered = remember(complementaryFormSpec.typeOptions, typeSearchQuery) {
+            val q = Normalizer.normalize(typeSearchQuery.trim(), Normalizer.Form.NFD)
+                .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+                .lowercase(Locale.ROOT)
+            if (q.isBlank()) complementaryFormSpec.typeOptions
+            else complementaryFormSpec.typeOptions.filter { opt ->
+                val norm = Normalizer.normalize(opt.fullLabel, Normalizer.Form.NFD)
+                    .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+                    .lowercase(Locale.ROOT)
+                q.split(" ").filter { it.isNotBlank() }.all { it in norm }
+            }
+        }
+        ModalBottomSheet(
+            onDismissRequest = { showTypePicker = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.8f)
+                    .padding(horizontal = 16.dp)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Tipo da Atividade", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = typeSearchQuery,
+                    onValueChange = { typeSearchQuery = it },
+                    placeholder = { Text("Filtrar tipo ou grupo...") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(bottom = 20.dp),
+                ) {
+                    itemsIndexed(filtered, key = { _, o -> o.value }) { idx, opt ->
+                        val isSel = selectedCompType?.value == opt.value
+                        SegmentedSurfaceCard(
+                            index = idx,
+                            totalCount = filtered.size,
+                            onClick = {
+                                haptics.select()
+                                selectedCompType = opt
+                                showTypePicker = false
+                            },
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (opt.group.isNotBlank()) {
+                                    StatusPill(opt.group, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
+                                if (opt.hoursLabel.isNotBlank()) {
+                                    StatusPill(opt.hoursLabel, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(opt.title.ifBlank { opt.fullLabel }, style = MaterialTheme.typography.bodySmall, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
+            }
         }
     }
 }

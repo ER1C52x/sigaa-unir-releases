@@ -134,12 +134,21 @@ fun PortalModulesScreen(
     onImportCalendarEvent: (AcademicCalendarEvent, String) -> Unit,
     onLoadLibraryLoans: () -> Unit,
     onRenewLibraryLoans: () -> Unit,
-    onSearchLibrary: (String) -> Unit,
+    onSearchLibrary: (String, String) -> Unit,
+    onOpenLibraryBookCopies: (LibrarySearchResult) -> Unit = {},
+    onDismissLibraryBookCopies: () -> Unit = {},
+    onPreviewLocalFile: (Uri, String) -> Unit = { _, _ -> },
     onLoadEnrollmentAndMatrix: () -> Unit,
     onSubmitEnrollmentOnline: (Map<String, String>) -> Unit,
     onSearchComponents: (String) -> Unit,
     onLoadComplementaryActivities: () -> Unit,
-    onRegisterComplementaryActivity: (description: String, hours: String, certUri: Uri?) -> Unit,
+    onChangeComplementaryGoalHours: (Int) -> Unit = {},
+    onLoadComplementaryFormSpec: () -> Unit = {},
+    onOpenComplementaryDetail: (ComplementaryActivityEntry) -> Unit = {},
+    onDismissComplementaryDetail: () -> Unit = {},
+    onPreviewComplementaryCert: (String) -> Unit = {},
+    onDownloadComplementaryCert: (String) -> Unit = {},
+    onRegisterComplementaryActivity: (typeId: String, description: String, certUri: Uri?) -> Unit,
     onLoadOpportunitiesAndExtras: () -> Unit,
     onLoadBonds: () -> Unit,
     onSwitchBond: (StudentBond) -> Unit,
@@ -166,6 +175,14 @@ fun PortalModulesScreen(
 
     val portal = state.portalServices
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    // Fecha o modal de registro de ACC automaticamente somente após conclusão bem-sucedida,
+    // mantendo o M3E LoadingIndicator visível no botão durante todo o envio!
+    LaunchedEffect(portal.complementarySubmitSuccessNonce) {
+        if (portal.complementarySubmitSuccessNonce > 0 && showRegisterComplementarySheet) {
+            showRegisterComplementarySheet = false
+        }
+    }
 
     LaunchedEffect(state.pendingPortalModule) {
         val target = state.pendingPortalModule ?: return@LaunchedEffect
@@ -380,9 +397,12 @@ fun PortalModulesScreen(
                         shape = RoundedCornerShape(20.dp),
                     )
                     PortalHubModule.ATIVIDADES_COMPLEMENTARES -> ExtendedFloatingActionButton(
-                        onClick = { showRegisterComplementarySheet = true },
+                        onClick = {
+                            if (portal.complementaryFormSpec == null) onLoadComplementaryFormSpec()
+                            showRegisterComplementarySheet = true
+                        },
                         icon = { Icon(Icons.Rounded.AddCircleOutline, null) },
-                        text = { Text("Registrar Horas") },
+                        text = { Text("Novo Registro") },
                         shape = RoundedCornerShape(20.dp),
                     )
                     else -> {}
@@ -484,6 +504,9 @@ fun PortalModulesScreen(
                         PortalHubModule.BIBLIOTECA -> LibraryTabView(
                             loans = portal.libraryLoans,
                             searchResults = portal.librarySearchResults,
+                            libraryBranches = portal.libraryBranches,
+                            hasSearchedLibrary = portal.hasSearchedLibrary,
+                            isSearchingLibrary = portal.isSearchingLibrary,
                             extraReport = portal.libraryExtraReport,
                             isActionBusy = portal.isActionBusy,
                             onOpenDigitalLibrary = {
@@ -496,16 +519,26 @@ fun PortalModulesScreen(
                             },
                             onRenewAll = onRenewLibraryLoans,
                             onSearch = onSearchLibrary,
+                            onOpenBookCopies = onOpenLibraryBookCopies,
                         )
                         PortalHubModule.ATIVIDADES_COMPLEMENTARES -> ComplementaryActivitiesDedicatedView(
                             summary = portal.complementaryActivities,
-                            onOpenRegister = { showRegisterComplementarySheet = true },
+                            goalHours = state.complementaryGoalHours,
+                            isRefreshing = portal.isLoading,
+                            isLoadingDetail = portal.isLoadingComplementaryDetail,
+                            onChangeGoalHours = onChangeComplementaryGoalHours,
+                            onOpenRegister = {
+                                if (portal.complementaryFormSpec == null) onLoadComplementaryFormSpec()
+                                showRegisterComplementarySheet = true
+                            },
+                            onOpenEntryDetail = onOpenComplementaryDetail,
                             onOpenCertificate = { title, url -> onOpenWebView(title, url) },
                             onRefresh = onLoadComplementaryActivities,
                         )
                         PortalHubModule.BOLSAS_SAE -> ScholarshipsAndSaeView(
                             saeReport = portal.saeReport,
                             opportunities = portal.opportunities,
+                            isRefreshing = portal.isLoading,
                             onOpenWebView = onOpenWebView,
                             onDownloadPriorityCert = onDownloadPriorityStudentCertificatePdf,
                             onRefresh = {
@@ -519,6 +552,7 @@ fun PortalModulesScreen(
                             fallbackSubtitle = "Projetos que Participo, Consultar Projetos, Planos de Trabalho, Relatórios, Iniciação Científica e Certificados.",
                             icon = Icons.Rounded.Science,
                             lastUpdatedLabel = if (state.lastSyncedMillis > 0L) java.text.SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(java.util.Date(state.lastSyncedMillis)) else "",
+                            isRefreshing = portal.isLoading,
                             onOpenActionUrl = onOpenWebView,
                             onRefresh = onLoadResearchReport,
                         )
@@ -528,6 +562,7 @@ fun PortalModulesScreen(
                             fallbackSubtitle = "Consultar Ações, Planos de Trabalho, Minhas Ações, Relatórios, Certificados e Inscrição On-line.",
                             icon = Icons.Rounded.Public,
                             lastUpdatedLabel = if (state.lastSyncedMillis > 0L) java.text.SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(java.util.Date(state.lastSyncedMillis)) else "",
+                            isRefreshing = portal.isLoading,
                             onOpenActionUrl = onOpenWebView,
                             onRefresh = onLoadExtensionReport,
                         )
@@ -537,6 +572,7 @@ fun PortalModulesScreen(
                             fallbackSubtitle = "Consultar Projetos, Meus Projetos, Relatórios, Certificados de Projetos/SID e Seleções de Monitoria.",
                             icon = Icons.Rounded.CoPresent,
                             lastUpdatedLabel = if (state.lastSyncedMillis > 0L) java.text.SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(java.util.Date(state.lastSyncedMillis)) else "",
+                            isRefreshing = portal.isLoading,
                             onOpenActionUrl = onOpenWebView,
                             onRefresh = onLoadMonitoringReport,
                         )
@@ -546,6 +582,7 @@ fun PortalModulesScreen(
                             fallbackSubtitle = "Consultar Ações Associadas, Meus Planos de Trabalho e Certificados e Declarações.",
                             icon = Icons.Rounded.Hub,
                             lastUpdatedLabel = if (state.lastSyncedMillis > 0L) java.text.SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(java.util.Date(state.lastSyncedMillis)) else "",
+                            isRefreshing = portal.isLoading,
                             onOpenActionUrl = onOpenWebView,
                             onRefresh = onLoadAssociatedActionsReport,
                         )
@@ -555,6 +592,7 @@ fun PortalModulesScreen(
                             fallbackSubtitle = "Mural de Vagas, Pré-cadastro de Estágio e Gerenciar Estágios.",
                             icon = Icons.Rounded.WorkOutline,
                             lastUpdatedLabel = if (state.lastSyncedMillis > 0L) java.text.SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(java.util.Date(state.lastSyncedMillis)) else "",
+                            isRefreshing = portal.isLoading,
                             onOpenActionUrl = onOpenWebView,
                             onRefresh = onLoadInternshipsReport,
                         )
@@ -596,13 +634,35 @@ fun PortalModulesScreen(
         )
     }
 
+    portal.openedLibraryBook?.let { book ->
+        LibraryBookCopiesSheet(
+            book = book,
+            copies = portal.openedLibraryBookCopies,
+            isLoading = portal.isLoadingLibraryBookCopies,
+            onDismiss = onDismissLibraryBookCopies,
+        )
+    }
+
+    portal.openedComplementaryDetail?.let { accDetail ->
+        ComplementaryActivityDetailSheet(
+            detail = accDetail,
+            isDownloadingCert = portal.isActionBusy,
+            onPreviewCertificate = onPreviewComplementaryCert,
+            onDownloadCertificate = onDownloadComplementaryCert,
+            onDismiss = onDismissComplementaryDetail,
+        )
+    }
+
     if (showRegisterComplementarySheet) {
         RegisterComplementaryActivitySheet(
+            formSpec = portal.complementaryFormSpec,
+            isLoadingSpec = portal.isLoadingComplementaryForm,
             isSubmitting = portal.isActionBusy,
-            onDismiss = { showRegisterComplementarySheet = false },
-            onSubmit = { desc, hours, uri ->
-                onRegisterComplementaryActivity(desc, hours, uri)
-                showRegisterComplementarySheet = false
+            onReloadSpec = onLoadComplementaryFormSpec,
+            onPreviewLocalFile = onPreviewLocalFile,
+            onDismiss = { if (!portal.isActionBusy) showRegisterComplementarySheet = false },
+            onSubmit = { typeId, desc, uri ->
+                onRegisterComplementaryActivity(typeId, desc, uri)
             },
         )
     }
