@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Painel Admin — SIGAA UNIR Site</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --accent: #404E82;
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-alt: #edf0f7;
+      --text: #161822;
+      --muted: #5a6275;
+      --border: rgba(22, 24, 34, 0.12);
+      --danger: #ba1a1a;
+      --ok: #0b6e35;
+      --radius: 18px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1116;
+        --surface: #171a22;
+        --surface-alt: #212531;
+        --text: #edf0f8;
+        --muted: #9fa6ba;
+        --border: rgba(255, 255, 255, 0.10);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 100px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .title-wrap { display: flex; align-items: center; gap: 10px; }
+    .title-wrap h1 { font-size: 1.12rem; font-weight: 800; }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      color: var(--accent);
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, .btn {
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      border-radius: 999px;
+      padding: 9px 16px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    button:hover, .btn:hover { filter: brightness(0.96); }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+    button.danger {
+      background: color-mix(in srgb, var(--danger) 14%, transparent);
+      color: var(--danger);
+      border-color: color-mix(in srgb, var(--danger) 28%, transparent);
+    }
+    button.small { padding: 6px 12px; font-size: 0.78rem; }
+
+    .container {
+      max-width: 1080px;
+      margin: 22px auto 0;
+      padding: 0 20px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card h2 { font-size: 1.05rem; font-weight: 800; margin-bottom: 4px; }
+    .card .hint { font-size: 0.84rem; color: var(--muted); margin-bottom: 14px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+    @media (max-width: 720px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    label.field { display: grid; gap: 5px; font-size: 0.82rem; font-weight: 700; color: var(--muted); margin-bottom: 12px; }
+    input[type="text"], input[type="number"], input[type="url"], input[type="date"], input[type="email"], select, textarea {
+      width: 100%;
+      font: inherit;
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: var(--text);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { min-height: 82px; resize: vertical; }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      border-radius: 12px;
+      margin-bottom: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .swatch {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+    .swatch.active { border-color: var(--text); transform: scale(1.08); }
+
+    .item-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .shot-preview {
+      width: 68px;
+      height: 120px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .shot-row { display: flex; gap: 12px; align-items: flex-start; }
+    @media (max-width: 600px) { .shot-row { flex-direction: column; } }
+
+    .publish-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--surface) 95%, transparent);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+    .publish-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .status-text { font-size: 0.84rem; color: var(--muted); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="title-wrap">
+        <h1>Painel Admin — SIGAA UNIR</h1>
+        <span class="badge">Sem precisar editar código</span>
+      </div>
+      <div class="actions">
+        <button type="button" id="btn-import">Importar JSON</button>
+        <input type="file" id="import-input" accept=".json,application/json" hidden />
+        <button type="button" id="btn-preview">Pré-visualizar site</button>
+        <a href="index.html" class="btn">Voltar ao site</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="tab-release">Versão & APK</button>
+      <button type="button" class="tab-btn" data-tab="tab-site">Textos, Banner & Cor</button>
+      <button type="button" class="tab-btn" data-tab="tab-shots">Capturas de Tela</button>
+      <button type="button" class="tab-btn" data-tab="tab-changelog">Novidades & Correções</button>
+      <button type="button" class="tab-btn" data-tab="tab-faq">Recursos, Instalação & FAQ</button>
+    </nav>
+
+    <!-- TAB 1: RELEASE / latest.json -->
+    <section id="tab-release" class="panel active">
+      <div class="card">
+        <h2>Lançamento Atual (<code>latest.json</code>)</h2>
+        <p class="hint">Este arquivo alimenta o botão "Baixar APK" do site e também o futuro detector automático de atualizações dentro do app Android.</p>
+        <div class="grid-3">
+          <label class="field">Versão (versionName)
+            <input type="text" id="rel-versionName" placeholder="4.6.1" />
+          </label>
+          <label class="field">Build (versionCode)
+            <input type="number" id="rel-versionCode" min="1" placeholder="22" />
+          </label>
+          <label class="field">Data de lançamento
+            <input type="date" id="rel-releaseDate" />
+          </label>
+        </div>
+        <div class="grid-2">
+          <label class="field">Tamanho do APK
+            <input type="text" id="rel-apkSize" placeholder="3,2 MB" />
+          </label>
+          <label class="field">Android mínimo
+            <input type="text" id="rel-minAndroid" placeholder="Android 8.0+ (API 26)" />
+          </label>
+        </div>
+        <label class="field">Link direto de download do APK (GitHub Releases, Firebase Storage ou Drive direto)
+          <input type="url" id="rel-downloadUrl" placeholder="https://github.com/SEU_USUARIO/sigaa-unir-releases/releases/latest/download/app-release.apk" />
+        </label>
+        <label class="field">Título do cartão da versão
+          <input type="text" id="rel-title" placeholder="SIGAA UNIR App v4.6.1" />
+        </label>
+        <label class="field">Resumo curto da versão
+          <textarea id="rel-summary" placeholder="Descreva em 1 frase o principal destaque desta versão."></textarea>
+        </label>
+        <label class="field">Lista rápida de novidades no cartão principal (1 item por linha)
+          <textarea id="rel-changelog" style="min-height:110px"></textarea>
+        </label>
+        <div class="switch-row">
+          <span>Marcar como atualização obrigatória (para o aviso dentro do app)</span>
+          <input type="checkbox" id="rel-mandatory" />
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SITE / BANNER / COR -->
+    <section id="tab-site" class="panel">
+      <div class="card">
+        <h2>Identidade & Textos Principais</h2>
+        <div class="grid-2">
+          <label class="field">Nome do app
+            <input type="text" id="cfg-appName" />
+          </label>
+          <label class="field">Selo (badge acima do título)
+            <input type="text" id="cfg-badge" />
+          </label>
+        </div>
+        <label class="field">Título principal (Hero)
+          <input type="text" id="cfg-tagline" />
+        </label>
+        <label class="field">Descrição principal
+          <textarea id="cfg-description"></textarea>
+        </label>
+        <div class="field">Cor oficial do tema (paleta do SIGAA UNIR)
+          <div class="swatches" id="theme-swatches"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Banner de Aviso / Correção de Bug</h2>
+        <p class="hint">Ideal para avisar sobre uma correção urgente, manutenção do SIGAA ou nova versão importante.</p>
+        <div class="switch-row">
+          <span>Mostrar banner no topo do site</span>
+          <input type="checkbox" id="banner-enabled" />
+        </div>
+        <div class="grid-2">
+          <label class="field">Tipo do aviso
+            <select id="banner-type">
+              <option value="info">Informativo (cor do tema)</option>
+              <option value="success">Sucesso / Novidade (verde)</option>
+              <option value="warning">Alerta / Atenção (laranja)</option>
+            </select>
+          </label>
+          <label class="field">Título do banner
+            <input type="text" id="banner-title" placeholder="Ex.: Correção importante na v4.6.1" />
+          </label>
+        </div>
+        <label class="field">Mensagem do banner
+          <textarea id="banner-message"></textarea>
+        </label>
+      </div>
+
+      <div class="card">
+        <h2>Links & Aviso Legal</h2>
+        <div class="grid-3">
+          <label class="field">URL do GitHub
+            <input type="url" id="cfg-github" placeholder="https://github.com/..." />
+          </label>
+          <label class="field">URL do Telegram / Grupo
+            <input type="url" id="cfg-telegram" placeholder="https://t.me/..." />
+          </label>
+          <label class="field">E-mail de suporte
+            <input type="email" id="cfg-email" placeholder="seuemail@..." />
+          </label>
+        </div>
+        <label class="field">Aviso legal (rodapé)
+          <textarea id="cfg-disclaimer"></textarea>
+        </label>
+      </div>
+    </section>
+
+    <!-- TAB 3: SCREENSHOTS -->
+    <section id="tab-shots" class="panel">
+      <div class="card">
+        <h2>Capturas de Tela (Galeria)</h2>
+        <p class="hint">Cole a URL de cada print (ex.: hospedado no GitHub, Imgur ou pasta <code>public/screenshots/</code>) ou carregue do computador (salvo em base64 para arquivos pequenos).</p>
+        <div id="shots-list"></div>
+        <button type="button" class="primary" id="btn-add-shot">+ Adicionar captura</button>
+      </div>
+    </section>
+
+    <!-- TAB 4: RELEASES / CHANGELOG -->
+    <section id="tab-changelog" class="panel">
+      <div class="card">
+        <h2>Histórico de Versões</h2>
+        <p class="hint">Adicione cada atualização nova no topo da lista, separando novidades e correções de bugs.</p>
+        <div id="releases-list"></div>
+        <button type="button" class="primary" id="btn-add-release">+ Adicionar versão</button>
+      </div>
+    </section>
+
+    <!-- TAB 5: FEATURES / STEPS / FAQ -->
+    <section id="tab-faq" class="panel">
+      <div class="card">
+        <h2>Recursos em Destaque</h2>
+        <div id="features-list"></div>
+        <button type="button" id="btn-add-feature">+ Adicionar recurso</button>
+      </div>
+      <div class="card">
+        <h2>Passos de Instalação</h2>
+        <div id="steps-list"></div>
+        <button type="button" id="btn-add-step">+ Adicionar passo</button>
+      </div>
+      <div class="card">
+        <h2>Perguntas Frequentes (FAQ)</h2>
+        <div id="faq-list"></div>
+        <button type="button" id="btn-add-faq">+ Adicionar pergunta</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="publish-bar">
+    <div class="publish-inner">
+      <span class="status-text" id="status-text">Carregando dados atuais...</span>
+      <div class="actions">
+        <button type="button" id="btn-copy-latest">Copiar latest.json</button>
+        <button type="button" id="btn-dl-latest" class="primary">Baixar latest.json</button>
+        <button type="button" id="btn-dl-config" class="primary">Baixar site-config.json</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SIGAA_COLORS = [
+      { name: "Rosa", hex: "#DC4FAD" },
+      { name: "Carmim", hex: "#AC193D" },
+      { name: "Coral", hex: "#DD4726" },
+      { name: "Laranja", hex: "#FF8F32" },
+      { name: "Verde Lima", hex: "#72A600" },
+      { name: "Verde UNIR", hex: "#008A17" },
+      { name: "Turquesa", hex: "#3E8E97" },
+      { name: "Azul Celeste", hex: "#0072C6" },
+      { name: "Azul SIGAA", hex: "#404E82" },
+      { name: "Roxo", hex: "#8C0095" },
+      { name: "Bordô", hex: "#6B2A0C" },
+      { name: "Grafite", hex: "#34383D" }
+    ];
+
+    let stateConfig = {
+      appName: "SIGAA UNIR",
+      badge: "App Android • Material 3 Expressive",
+      tagline: "Seu portal acadêmico da UNIR, rápido, nativo e no bolso.",
+      description: "",
+      accentColor: "#404E82",
+      accentName: "Azul SIGAA",
+      supportEmail: "",
+      githubRepoUrl: "",
+      telegramUrl: "",
+      disclaimer: "Aplicativo independente e não oficial, desenvolvido por estudantes da UNIR.",
+      noticeBanner: { enabled: false, type: "info", title: "", message: "" },
+      features: [],
+      screenshots: [],
+      releases: [],
+      installSteps: [],
+      faq: []
+    };
+
+    let stateLatest = {
+      versionCode: 22,
+      versionName: "4.6.1",
+      releaseDate: "2026-12-29",
+      minAndroid: "Android 8.0+ (API 26)",
+      apkSize: "3,2 MB",
+      downloadUrl: "",
+      pageUrl: "",
+      mandatory: false,
+      title: "SIGAA UNIR App v4.6.1",
+      summary: "",
+      changelog: []
+    };
+
+    function setStatus(msg) {
+      document.getElementById("status-text").textContent = msg;
+    }
+
+    function escapeAttr(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    function renderSwatches() {
+      const wrap = document.getElementById("theme-swatches");
+      wrap.innerHTML = SIGAA_COLORS.map(c => `
+        <button type="button" class="swatch ${stateConfig.accentColor === c.hex ? "active" : ""}"
+          style="background:${c.hex}" title="${c.name}"
+          onclick="selectAccent('${c.hex}', '${c.name}')"></button>
+      `).join("");
+      document.documentElement.style.setProperty("--accent", stateConfig.accentColor || "#404E82");
+    }
+
+    window.selectAccent = (hex, name) => {
+      stateConfig.accentColor = hex;
+      stateConfig.accentName = name;
+      renderSwatches();
+      setStatus(`Cor alterada para ${name}. Lembre-se de baixar site-config.json.`);
+    };
+
+    function fillSimpleFields() {
+      document.getElementById("rel-versionName").value = stateLatest.versionName || "";
+      document.getElementById("rel-versionCode").value = stateLatest.versionCode || "";
+      document.getElementById("rel-releaseDate").value = stateLatest.releaseDate || "";
+      document.getElementById("rel-apkSize").value = stateLatest.apkSize || "";
+      document.getElementById("rel-minAndroid").value = stateLatest.minAndroid || "";
+      document.getElementById("rel-downloadUrl").value = stateLatest.downloadUrl || "";
+      document.getElementById("rel-title").value = stateLatest.title || "";
+      document.getElementById("rel-summary").value = stateLatest.summary || "";
+      document.getElementById("rel-changelog").value = (stateLatest.changelog || []).join("\n");
+      document.getElementById("rel-mandatory").checked = !!stateLatest.mandatory;
+
+      document.getElementById("cfg-appName").value = stateConfig.appName || "";
+      document.getElementById("cfg-badge").value = stateConfig.badge || "";
+      document.getElementById("cfg-tagline").value = stateConfig.tagline || "";
+      document.getElementById("cfg-description").value = stateConfig.description || "";
+      document.getElementById("cfg-github").value = stateConfig.githubRepoUrl || "";
+      document.getElementById("cfg-telegram").value = stateConfig.telegramUrl || "";
+      document.getElementById("cfg-email").value = stateConfig.supportEmail || "";
+      document.getElementById("cfg-disclaimer").value = stateConfig.disclaimer || "";
+
+      const b = stateConfig.noticeBanner || {};
+      document.getElementById("banner-enabled").checked = !!b.enabled;
+      document.getElementById("banner-type").value = b.type || "info";
+      document.getElementById("banner-title").value = b.title || "";
+      document.getElementById("banner-message").value = b.message || "";
+
+      renderSwatches();
+      renderShots();
+      renderReleases();
+      renderFeatures();
+      renderSteps();
+      renderFaq();
+    }
+
+    function collectSimpleFields() {
+      stateLatest.versionName = document.getElementById("rel-versionName").value.trim();
+      stateLatest.versionCode = parseInt(document.getElementById("rel-versionCode").value, 10) || 1;
+      stateLatest.releaseDate = document.getElementById("rel-releaseDate").value;
+      stateLatest.apkSize = document.getElementById("rel-apkSize").value.trim();
+      stateLatest.minAndroid = document.getElementById("rel-minAndroid").value.trim();
+      stateLatest.downloadUrl = document.getElementById("rel-downloadUrl").value.trim();
+      stateLatest.title = document.getElementById("rel-title").value.trim();
+      stateLatest.summary = document.getElementById("rel-summary").value.trim();
+      stateLatest.changelog = document.getElementById("rel-changelog").value
+        .split("\n").map(s => s.trim()).filter(Boolean);
+      stateLatest.mandatory = document.getElementById("rel-mandatory").checked;
+
+      stateConfig.appName = document.getElementById("cfg-appName").value.trim();
+      stateConfig.badge = document.getElementById("cfg-badge").value.trim();
+      stateConfig.tagline = document.getElementById("cfg-tagline").value.trim();
+      stateConfig.description = document.getElementById("cfg-description").value.trim();
+      stateConfig.githubRepoUrl = document.getElementById("cfg-github").value.trim();
+      stateConfig.telegramUrl = document.getElementById("cfg-telegram").value.trim();
+      stateConfig.supportEmail = document.getElementById("cfg-email").value.trim();
+      stateConfig.disclaimer = document.getElementById("cfg-disclaimer").value.trim();
+
+      stateConfig.noticeBanner = {
+        enabled: document.getElementById("banner-enabled").checked,
+        type: document.getElementById("banner-type").value,
+        title: document.getElementById("banner-title").value.trim(),
+        message: document.getElementById("banner-message").value.trim()
+      };
+    }
+
+    // Screenshots
+    function renderShots() {
+      const list = document.getElementById("shots-list");
+      const arr = stateConfig.screenshots || [];
+      if (!arr.length) {
+        list.innerHTML = `<p class="hint">Nenhuma captura adicionada ainda.</p>`;
+        return;
+      }
+      list.innerHTML = arr.map((s, i) => `
+        <div class="item-box">
+          <div class="item-head">
+            <strong>Captura #${i + 1}</strong>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="small" onclick="moveShot(${i}, -1)">↑</button>
+              <button type="button" class="small" onclick="moveShot(${i}, 1)">↓</button>
+              <button type="button" class="small danger" onclick="removeShot(${i})">Remover</button>
+            </div>
+          </div>
+          <div class="shot-row">
+            ${s.url ? `<img class="shot-preview" src="${escapeAttr(s.url)}" alt="Preview" />` : `<div class="shot-preview"></div>`}
+            <div style="flex:1;width:100%">
+              <label class="field">URL da imagem (ou carregue abaixo)
+                <input type="text" value="${escapeAttr(s.url)}" oninput="stateConfig.screenshots[${i}].url=this.value" placeholder="screenshots/inicio.png ou https://..." />
+              </label>
+              <div class="grid-2">
+                <label class="field">Título
+                  <input type="text" value="${escapeAttr(s.title)}" oninput="stateConfig.screenshots[${i}].title=this.value" placeholder="Tela Inicial" />
+                </label>
+                <label class="field">Legenda
+                  <input type="text" value="${escapeAttr(s.caption)}" oninput="stateConfig.screenshots[${i}].caption=this.value" placeholder="Turmas e integralização" />
+                </label>
+              </div>
+              <input type="file" accept="image/*" onchange="uploadShotFile(${i}, this)" />
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+    window.moveShot = (i, dir) => {
+      const j = i + dir;
+      const arr = stateConfig.screenshots;
+      if (j < 0 || j >= arr.length) return;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      renderShots();
+    };
+    window.removeShot = (i) => { stateConfig.screenshots.splice(i, 1); renderShots(); };
+    window.uploadShotFile = (i, input) => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        stateConfig.screenshots[i].url = reader.result;
+        renderShots();
+        setStatus("Imagem embutida! Para deixar o JSON leve, prefira hospedar prints em public/screenshots/.");
+      };
+      reader.readAsDataURL(file);
+    };
+    document.getElementById("btn-add-shot").addEventListener("click", () => {
+      stateConfig.screenshots = stateConfig.screenshots || [];
+      stateConfig.screenshots.push({ url: "", title: "", caption: "" });
+      renderShots();
+    });
+
+    // Releases
+    function renderReleases() {
+      const list = document.getElementById("releases-list");
+      const arr = stateConfig.releases || [];
+      list.innerHTML = arr.map((r, i) => `
+        <div class="item-box">
+          <div class="item-head">
+            <strong>Versão ${escapeAttr(r.versionName || "nova")} ${i === 0 ? "(Topo)" : ""}</strong>
+            <button type="button" class="small danger" onclick="stateConfig.releases.splice(${i},1);renderReleases()">Remover</button>
+          </div>
+          <div class="grid-3">
+            <label class="field">Versão
+              <input type="text" value="${escapeAttr(r.versionName)}" oninput="stateConfig.releases[${i}].versionName=this.value" />
+            </label>
+            <label class="field">Build
+              <input type="number" value="${escapeAttr(r.versionCode)}" oninput="stateConfig.releases[${i}].versionCode=parseInt(this.value,10)||0" />
+            </label>
+            <label class="field">Data
+              <input type="text" value="${escapeAttr(r.date)}" oninput="stateConfig.releases[${i}].date=this.value" placeholder="29/12/2026" />
+            </label>
+          </div>
+          <label class="field">Novidades (1 por linha)
+            <textarea oninput="stateConfig.releases[${i}].highlights=this.value.split('\\n').map(x=>x.trim()).filter(Boolean)">${escapeAttr((r.highlights || []).join("\n"))}</textarea>
+          </label>
+          <label class="field">Correções de bugs (1 por linha)
+            <textarea oninput="stateConfig.releases[${i}].fixes=this.value.split('\\n').map(x=>x.trim()).filter(Boolean)">${escapeAttr((r.fixes || []).join("\n"))}</textarea>
+          </label>
+        </div>
+      `).join("");
+    }
+    document.getElementById("btn-add-release").addEventListener("click", () => {
+      stateConfig.releases = stateConfig.releases || [];
+      stateConfig.releases.unshift({
+        versionName: document.getElementById("rel-versionName").value || "4.6.2",
+        versionCode: parseInt(document.getElementById("rel-versionCode").value, 10) || 23,
+        date: new Date().toLocaleDateString("pt-BR"),
+        highlights: [],
+        fixes: []
+      });
+      renderReleases();
+    });
+
+    // Features
+    function renderFeatures() {
+      const arr = stateConfig.features || [];
+      document.getElementById("features-list").innerHTML = arr.map((f, i) => `
+        <div class="item-box">
+          <div class="item-head">
+            <strong>Recurso #${i + 1}</strong>
+            <button type="button" class="small danger" onclick="stateConfig.features.splice(${i},1);renderFeatures()">Remover</button>
+          </div>
+          <div class="grid-2">
+            <label class="field">Ícone
+              <select onchange="stateConfig.features[${i}].icon=this.value">
+                ${["school","grade","restaurant","chat","calendar","palette","bell","shield","offline","bolt"].map(k =>
+                  `<option value="${k}" ${f.icon===k?"selected":""}>${k}</option>`
+                ).join("")}
+              </select>
+            </label>
+            <label class="field">Título
+              <input type="text" value="${escapeAttr(f.title)}" oninput="stateConfig.features[${i}].title=this.value" />
+            </label>
+          </div>
+          <label class="field">Descrição
+            <textarea oninput="stateConfig.features[${i}].description=this.value">${escapeAttr(f.description)}</textarea>
+          </label>
+        </div>
+      `).join("");
+    }
+    document.getElementById("btn-add-feature").addEventListener("click", () => {
+      stateConfig.features.push({ icon: "bolt", title: "Novo recurso", description: "" });
+      renderFeatures();
+    });
+
+    // Steps
+    function renderSteps() {
+      const arr = stateConfig.installSteps || [];
+      document.getElementById("steps-list").innerHTML = arr.map((s, i) => `
+        <div class="item-box">
+          <div class="item-head">
+            <strong>Passo ${i + 1}</strong>
+            <button type="button" class="small danger" onclick="stateConfig.installSteps.splice(${i},1);renderSteps()">Remover</button>
+          </div>
+          <label class="field">Título
+            <input type="text" value="${escapeAttr(s.title)}" oninput="stateConfig.installSteps[${i}].title=this.value" />
+          </label>
+          <label class="field">Descrição
+            <textarea oninput="stateConfig.installSteps[${i}].description=this.value">${escapeAttr(s.description)}</textarea>
+          </label>
+        </div>
+      `).join("");
+    }
+    document.getElementById("btn-add-step").addEventListener("click", () => {
+      stateConfig.installSteps.push({ title: "", description: "" });
+      renderSteps();
+    });
+
+    // FAQ
+    function renderFaq() {
+      const arr = stateConfig.faq || [];
+      document.getElementById("faq-list").innerHTML = arr.map((q, i) => `
+        <div class="item-box">
+          <div class="item-head">
+            <strong>Pergunta #${i + 1}</strong>
+            <button type="button" class="small danger" onclick="stateConfig.faq.splice(${i},1);renderFaq()">Remover</button>
+          </div>
+          <label class="field">Pergunta
+            <input type="text" value="${escapeAttr(q.question)}" oninput="stateConfig.faq[${i}].question=this.value" />
+          </label>
+          <label class="field">Resposta
+            <textarea oninput="stateConfig.faq[${i}].answer=this.value">${escapeAttr(q.answer)}</textarea>
+          </label>
+        </div>
+      `).join("");
+    }
+    document.getElementById("btn-add-faq").addEventListener("click", () => {
+      stateConfig.faq.push({ question: "", answer: "" });
+      renderFaq();
+    });
+
+    function downloadJson(filename, obj) {
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    document.getElementById("btn-dl-latest").addEventListener("click", () => {
+      collectSimpleFields();
+      downloadJson("latest.json", stateLatest);
+      setStatus("latest.json baixado! Substitua em public/latest.json e publique.");
+    });
+
+    document.getElementById("btn-dl-config").addEventListener("click", () => {
+      collectSimpleFields();
+      downloadJson("site-config.json", stateConfig);
+      setStatus("site-config.json baixado! Substitua em public/site-config.json e publique.");
+    });
+
+    document.getElementById("btn-copy-latest").addEventListener("click", async () => {
+      collectSimpleFields();
+      await navigator.clipboard.writeText(JSON.stringify(stateLatest, null, 2));
+      setStatus("latest.json copiado para a área de transferência!");
+    });
+
+    document.getElementById("btn-preview").addEventListener("click", () => {
+      collectSimpleFields();
+      localStorage.setItem("sigaa_admin_draft_config", JSON.stringify(stateConfig));
+      localStorage.setItem("sigaa_admin_draft_latest", JSON.stringify(stateLatest));
+      window.open("index.html?preview=1", "_blank");
+      setStatus("Pré-visualização aberta em nova aba.");
+    });
+
+    document.getElementById("btn-import").addEventListener("click", () => {
+      document.getElementById("import-input").click();
+    });
+    document.getElementById("import-input").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if ("versionCode" in parsed && "downloadUrl" in parsed) {
+            stateLatest = parsed;
+            setStatus(`latest.json importado (${file.name}).`);
+          } else {
+            stateConfig = parsed;
+            setStatus(`site-config.json importado (${file.name}).`);
+          }
+          fillSimpleFields();
+        } catch (err) {
+          setStatus("Erro ao ler JSON: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    async function boot() {
+      try {
+        const [cRes, lRes] = await Promise.all([
+          fetch("site-config.json?t=" + Date.now()),
+          fetch("latest.json?t=" + Date.now())
+        ]);
+        if (cRes.ok) stateConfig = await cRes.json();
+        if (lRes.ok) stateLatest = await lRes.json();
+        setStatus("Dados atuais carregados. Edite e clique em baixar os JSONs para publicar.");
+      } catch {
+        setStatus("Modo offline: edite ou importe site-config.json / latest.json.");
+      }
+      fillSimpleFields();
+    }
+
+    boot();
+  </script>
+</body>
+</html>

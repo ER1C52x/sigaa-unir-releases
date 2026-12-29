@@ -1,0 +1,18 @@
+{
+  "versionCode": 22,
+  "versionName": "4.6.1",
+  "releaseDate": "2026-12-29",
+  "minAndroid": "Android 8.0+ (API 26)",
+  "apkSize": "3,2 MB",
+  "downloadUrl": "https://github.com/ER1C52x/sigaa-unir-releases/releases/latest/download/app-release.apk",
+  "pageUrl": "https://sigaa-8ee0a.web.app",
+  "mandatory": false,
+  "title": "SIGAA UNIR App v4.6.1",
+  "summary": "Correções na data da rematrícula, tema padrão Azul SIGAA e banner offline integrado às cores do app.",
+  "changelog": [
+    "Data oficial da Rematrícula e contagem regressiva ('Abre em Xd') diretamente no cartão principal da aba Matrícula.",
+    "Cores Dinâmicas (Material You) agora iniciam desligadas para aplicar automaticamente a cor do seu SIGAA ao entrar.",
+    "Banner de Modo Offline na tela inicial agora acompanha exatamente a cor do tema escolhido.",
+    "Perfil reorganizado, confirmação de foto em Bottom Sheet com desafio pré-preenchido e mais animações nas turmas."
+  ]
+}

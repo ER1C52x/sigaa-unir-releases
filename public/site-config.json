@@ -1,0 +1,114 @@
+{
+  "appName": "SIGAA UNIR",
+  "badge": "App Android • Material 3 Expressive",
+  "tagline": "Seu portal acadêmico da UNIR, rápido, nativo e no bolso.",
+  "description": "Consulte turmas, notas, frequência, materiais, atividades, Caixa Postal em chat, Carteirinha com QR Code do RU, cardápio offline e rematrícula — tudo com login automático e criptografia local.",
+  "accentColor": "#404E82",
+  "accentName": "Azul SIGAA",
+  "supportEmail": "",
+  "githubRepoUrl": "https://github.com/ER1C52x/sigaa-unir-releases",
+  "telegramUrl": "",
+  "disclaimer": "Aplicativo independente e não oficial, desenvolvido por estudantes da UNIR. Todos os dados são acessados diretamente nos servidores oficiais (sigaa.unir.br e ru.unir.br).",
+  "noticeBanner": {
+    "enabled": true,
+    "type": "info",
+    "title": "Novidade na v4.6.1",
+    "message": "Data da rematrícula com contagem regressiva corrigida, tema oficial do SIGAA aplicado automaticamente e modo offline ainda mais bonito."
+  },
+  "features": [
+    {
+      "icon": "school",
+      "title": "Turmas & Materiais",
+      "description": "Acesse aulas, arquivos PDF com visualizador interno, notícias, participantes, estatísticas e saldo real de faltas."
+    },
+    {
+      "icon": "grade",
+      "title": "Notas & Atividades",
+      "description": "Acompanhe médias, avaliações, envie tarefas pelo celular e crie lembretes personalizados ('Me lembrar')."
+    },
+    {
+      "icon": "restaurant",
+      "title": "Carteirinha & RU Offline",
+      "description": "QR Code da carteirinha e cardápio semanal do Restaurante Universitário salvos para funcionar até sem internet."
+    },
+    {
+      "icon": "chat",
+      "title": "Caixa Postal em Chat",
+      "description": "Conversas organizadas em formato de chat com filtro inteligente que separa mensagens pessoais das da coordenação."
+    },
+    {
+      "icon": "calendar",
+      "title": "Rematrícula & Avaliações",
+      "description": "Acompanhe quando a rematrícula abre, responda pesquisas institucionais nativamente e consulte sua matriz curricular."
+    },
+    {
+      "icon": "palette",
+      "title": "12 Cores Oficiais & Offline",
+      "description": "Sincroniza a cor do seu SIGAA (com ícone adaptativo), modo escuro, widget dinâmico e navegação em cache offline."
+    }
+  ],
+  "screenshots": [],
+  "releases": [
+    {
+      "versionName": "4.6.1",
+      "versionCode": 22,
+      "date": "29/12/2026",
+      "highlights": [
+        "Data da Rematrícula com contagem regressiva ('Abre em Xd') e fonte do calendário direto no cartão principal.",
+        "Material You desligado por padrão para aplicar automaticamente a cor do seu SIGAA ao fazer login.",
+        "Banner de Modo Offline agora acompanha a cor do tema ativo."
+      ],
+      "fixes": [
+        "Corrigida a busca de janelas futuras de rematrícula quando o SIGAA retorna avisos sem data.",
+        "Corrigido o banner de Modo Offline que permanecia em tom azul em temas quentes."
+      ]
+    },
+    {
+      "versionName": "4.6.0",
+      "versionCode": 21,
+      "date": "29/12/2026",
+      "highlights": [
+        "Perfil reorganizado com cartões limpos e Bottom Sheets para notificações e armazenamento.",
+        "Confirmação de foto de perfil em Bottom Sheet com preenchimento automático do desafio de segurança.",
+        "Lembretes personalizados ('Me lembrar') em tarefas e provas.",
+        "Grade semanal interativa destacando a aula em andamento.",
+        "Cache offline do cardápio semanal do RU e skeleton loading (shimmer) M3 Expressive."
+      ],
+      "fixes": [
+        "Corrigido o fechamento do app ao trocar a cor do tema (atualização do ícone adiada para segundo plano)."
+      ]
+    }
+  ],
+  "installSteps": [
+    {
+      "title": "Baixe o arquivo APK",
+      "description": "Toque no botão 'Baixar APK' acima e aguarde o download (apenas 3,2 MB)."
+    },
+    {
+      "title": "Autorize a instalação",
+      "description": "Ao abrir o arquivo, caso o Android peça, toque em Configurações e ative 'Permitir desta fonte'."
+    },
+    {
+      "title": "Aviso do Play Protect",
+      "description": "Por ser um app distribuído fora da Play Store, o Google Play Protect pode avisar. Toque em 'Mais detalhes' e depois em 'Instalar assim mesmo'."
+    },
+    {
+      "title": "Entre com seu login do SIGAA",
+      "description": "Suas credenciais ficam salvas com criptografia AES-256-GCM direto no seu celular (Android Keystore)."
+    }
+  ],
+  "faq": [
+    {
+      "question": "É seguro colocar meu login do SIGAA?",
+      "answer": "Sim. Sua senha nunca é enviada para servidores de terceiros — ela fica criptografada localmente no seu celular com Android Keystore (AES-256-GCM) e o app se comunica apenas com sigaa.unir.br e ru.unir.br."
+    },
+    {
+      "question": "Preciso desinstalar a versão antiga para atualizar?",
+      "answer": "Não! Basta baixar e instalar o novo APK por cima do atual. Seus dados em cache, tema e preferências continuam salvos."
+    },
+    {
+      "question": "Funciona sem internet?",
+      "answer": "Sim. Turmas, notas, histórico em cache, PDFs baixados, QR Code da carteirinha e o cardápio semanal do RU ficam disponíveis offline."
+    }
+  ]
+}
