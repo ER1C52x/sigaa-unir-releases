@@ -4,426 +4,553 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SIGAA UNIR — App Android</title>
-  <meta name="description" content="Baixe o app Android SIGAA UNIR em Material 3 Expressive. Turmas, notas, frequência, RU offline, Caixa Postal em chat e rematrícula." />
-  <meta name="theme-color" content="#404E82" id="meta-theme-color" />
+  <meta name="description" content="Baixe o app Android SIGAA UNIR. Turmas, notas, frequência, RU offline, Caixa Postal em chat e rematrícula." />
+  <meta name="theme-color" content="#0B57D0" id="meta-theme-color" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --accent: #404E82;
-      --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
-      --accent-border: color-mix(in srgb, var(--accent) 28%, transparent);
-      --bg: #f6f7fb;
-      --surface: #ffffff;
-      --surface-alt: #eef0f6;
-      --text: #161822;
-      --text-muted: #565d70;
-      --border: rgba(22, 24, 34, 0.09);
-      --shadow: 0 12px 36px rgba(18, 22, 40, 0.08);
-      --radius-lg: 28px;
-      --radius-md: 20px;
-      --radius-sm: 14px;
-      --info-bg: color-mix(in srgb, var(--accent) 12%, var(--surface));
-      --info-fg: var(--accent);
-      --success-bg: #e7f6ec;
-      --success-fg: #0b6e35;
-      --warn-bg: #fff3e0;
-      --warn-fg: #9a4a00;
+      --accent: #01875F;
+      --accent-hover: #017552;
+      --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+      --bg: #FFFFFF;
+      --surface: #FFFFFF;
+      --surface-alt: #F0F4F9;
+      --surface-elev: #F8F9FA;
+      --text: #202124;
+      --text-secondary: #5F6368;
+      --border: #DADCE0;
+      --divider: #E8EAED;
+      --success: #01875F;
+      --success-bg: #E6F4EA;
+      --warn: #B06000;
+      --warn-bg: #FEF7E0;
+      --info: #1967D2;
+      --info-bg: #E8F0FE;
+      --shadow-icon: 0 2px 10px rgba(0, 0, 0, 0.14);
+      --shadow-card: 0 1px 3px rgba(60, 64, 67, 0.10), 0 1px 2px rgba(60, 64, 67, 0.06);
     }
 
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --bg: #0f1116;
-        --surface: #171a22;
-        --surface-alt: #202430;
-        --text: #eceff7;
-        --text-muted: #a1a8bc;
-        --border: rgba(255, 255, 255, 0.09);
-        --shadow: 0 14px 40px rgba(0, 0, 0, 0.38);
-        --info-bg: color-mix(in srgb, var(--accent) 24%, #171a22);
-        --info-fg: color-mix(in srgb, var(--accent) 55%, #ffffff);
-        --success-bg: #112a1c;
-        --success-fg: #6ee7a0;
-        --warn-bg: #2f2010;
-        --warn-fg: #ffbd73;
+        --bg: #131314;
+        --surface: #131314;
+        --surface-alt: #1E1F22;
+        --surface-elev: #1B1C1F;
+        --text: #E8EAED;
+        --text-secondary: #9AA0A6;
+        --border: #3C4043;
+        --divider: #2E3134;
+        --success: #81C995;
+        --success-bg: #163022;
+        --warn: #FDD663;
+        --warn-bg: #322713;
+        --info: #8AB4F8;
+        --info-bg: #182740;
+        --shadow-icon: 0 4px 16px rgba(0, 0, 0, 0.45);
+        --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.45);
       }
     }
 
     :root[data-theme="dark"] {
-      --bg: #0f1116;
-      --surface: #171a22;
-      --surface-alt: #202430;
-      --text: #eceff7;
-      --text-muted: #a1a8bc;
-      --border: rgba(255, 255, 255, 0.09);
-      --shadow: 0 14px 40px rgba(0, 0, 0, 0.38);
-      --info-bg: color-mix(in srgb, var(--accent) 24%, #171a22);
-      --info-fg: color-mix(in srgb, var(--accent) 55%, #ffffff);
-      --success-bg: #112a1c;
-      --success-fg: #6ee7a0;
-      --warn-bg: #2f2010;
-      --warn-fg: #ffbd73;
+      --bg: #131314;
+      --surface: #131314;
+      --surface-alt: #1E1F22;
+      --surface-elev: #1B1C1F;
+      --text: #E8EAED;
+      --text-secondary: #9AA0A6;
+      --border: #3C4043;
+      --divider: #2E3134;
+      --success: #81C995;
+      --success-bg: #163022;
+      --warn: #FDD663;
+      --warn-bg: #322713;
+      --info: #8AB4F8;
+      --info-bg: #182740;
+      --shadow-icon: 0 4px 16px rgba(0, 0, 0, 0.45);
+      --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.45);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
     body {
-      font-family: "Inter", system-ui, -apple-system, sans-serif;
-      background:
-        radial-gradient(900px 420px at 85% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 65%),
-        radial-gradient(700px 380px at -10% 10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%),
-        var(--bg);
+      font-family: "Roboto", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
       color: var(--text);
-      line-height: 1.55;
-      min-height: 100vh;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
 
     .container {
       width: 100%;
-      max-width: 1060px;
+      max-width: 1020px;
       margin: 0 auto;
-      padding: 0 20px;
+      padding: 0 24px;
+    }
+    @media (max-width: 600px) {
+      .container { padding: 0 18px; }
     }
 
-    /* Topbar */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      backdrop-filter: blur(14px);
-      background: color-mix(in srgb, var(--bg) 82%, transparent);
-      border-bottom: 1px solid var(--border);
-    }
-    .topbar-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      height: 68px;
-      gap: 12px;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-decoration: none;
-      color: var(--text);
-      font-weight: 800;
-      font-size: 1.05rem;
-      letter-spacing: -0.02em;
-    }
-    .brand-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      overflow: hidden;
-      flex-shrink: 0;
-      box-shadow: 0 6px 16px rgba(8, 102, 255, 0.28);
-    }
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .icon-btn {
-      height: 38px;
-      padding: 0 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font: inherit;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: transform 0.15s ease, background 0.15s ease;
-      text-decoration: none;
-    }
-    .icon-btn:hover { background: var(--surface-alt); transform: translateY(-1px); }
-
-    /* Notice Banner */
-    .notice-banner {
-      margin-top: 20px;
-      padding: 14px 18px;
-      border-radius: var(--radius-md);
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      border: 1px solid var(--border);
-      background: var(--info-bg);
-      color: var(--info-fg);
-    }
-    .notice-banner.success { background: var(--success-bg); color: var(--success-fg); }
-    .notice-banner.warning { background: var(--warn-bg); color: var(--warn-fg); }
-    .notice-banner strong { display: block; font-size: 0.92rem; }
-    .notice-banner p { font-size: 0.86rem; opacity: 0.92; margin-top: 2px; }
-
-    /* Preview badge */
+    /* Preview bar */
     .preview-ribbon {
-      background: #ffb300;
-      color: #1f1600;
+      background: #F9AB00;
+      color: #202124;
       text-align: center;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 700;
       padding: 6px 12px;
     }
 
-    /* Hero */
-    .hero {
-      padding: 36px 0 28px;
-      display: grid;
-      grid-template-columns: 1.2fr 0.8fr;
-      gap: 28px;
+    /* Store Top Header */
+    .store-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--divider);
+    }
+    .store-header-inner {
+      height: 60px;
+      display: flex;
       align-items: center;
+      justify-content: space-between;
+      gap: 12px;
     }
-    @media (max-width: 820px) {
-      .hero { grid-template-columns: 1fr; padding-top: 26px; }
+    .store-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: -0.015em;
     }
-    .pill {
+    .store-brand-sub {
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-size: 0.86rem;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .icon-btn {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      background: var(--accent-soft);
-      color: var(--info-fg);
-      border: 1px solid var(--accent-border);
-      margin-bottom: 16px;
+      gap: 6px;
+      text-decoration: none;
+      transition: background 0.15s ease, color 0.15s ease;
     }
-    .hero h1 {
-      font-size: clamp(2.1rem, 4.4vw, 3.2rem);
+    .icon-btn:hover { background: var(--surface-alt); color: var(--text); }
+
+    /* Listing Hero (Play Store style) */
+    .listing-hero {
+      padding: 28px 0 18px;
+    }
+    .listing-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .listing-info { flex: 1; min-width: 0; }
+    .app-title-row {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    .app-icon {
+      width: 78px;
+      height: 78px;
+      border-radius: 18px;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-icon);
+    }
+    @media (min-width: 720px) {
+      .app-icon-desktop { display: block; width: 112px; height: 112px; border-radius: 26px; }
+      .app-icon-mobile { display: none; }
+    }
+    @media (max-width: 719px) {
+      .app-icon-desktop { display: none; }
+      .app-icon-mobile { display: block; }
+    }
+
+    h1.app-title {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: clamp(1.75rem, 4vw, 2.75rem);
       font-weight: 800;
-      letter-spacing: -0.035em;
-      line-height: 1.08;
-      margin-bottom: 14px;
+      letter-spacing: -0.025em;
+      line-height: 1.12;
+      color: var(--text);
     }
-    .hero p.lead {
-      font-size: 1.05rem;
-      color: var(--text-muted);
-      max-width: 560px;
-      margin-bottom: 24px;
+    .app-dev {
+      margin-top: 4px;
+      font-size: 0.96rem;
+      font-weight: 500;
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
-    .cta-row {
+    .app-tags {
+      margin-top: 2px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    /* Stats Strip (vertical dividers like Play Store) */
+    .stats-strip {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin: 22px 0 20px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .stats-strip::-webkit-scrollbar { display: none; }
+    .stat-item {
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      flex-shrink: 0;
+      border-right: 1px solid var(--divider);
+    }
+    .stat-item:first-child { padding-left: 0; }
+    .stat-item:last-child { border-right: none; }
+    .stat-val {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .stat-lbl {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    /* Action Buttons (Play Store Install row) */
+    .action-row {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 10px;
-      margin-bottom: 18px;
     }
-    .btn-primary {
+    .btn-install {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      padding: 15px 26px;
+      gap: 8px;
+      min-width: 196px;
+      height: 44px;
+      padding: 0 28px;
       border-radius: 999px;
       border: none;
       background: var(--accent);
-      color: #fff;
+      color: #FFFFFF;
       font: inherit;
-      font-weight: 700;
-      font-size: 0.98rem;
+      font-size: 0.92rem;
+      font-weight: 600;
       text-decoration: none;
       cursor: pointer;
-      box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 36%, transparent);
-      transition: transform 0.16s ease, filter 0.16s ease;
+      transition: background 0.15s ease, transform 0.15s ease;
     }
-    .btn-primary:hover { transform: translateY(-2px); filter: brightness(1.08); }
-    .btn-primary[aria-disabled="true"] {
-      opacity: 0.65;
-      cursor: not-allowed;
-      box-shadow: none;
+    .btn-install:hover { filter: brightness(0.93); transform: translateY(-1px); }
+    .btn-install[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+    @media (max-width: 520px) {
+      .btn-install { width: 100%; }
     }
-    .btn-tonal {
+
+    .btn-outline {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      padding: 15px 22px;
+      gap: 6px;
+      height: 44px;
+      padding: 0 18px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
+      background: transparent;
+      color: var(--accent);
       font: inherit;
+      font-size: 0.88rem;
       font-weight: 600;
-      font-size: 0.95rem;
       text-decoration: none;
       cursor: pointer;
-      transition: transform 0.16s ease, background 0.16s ease;
+      transition: background 0.15s ease;
     }
-    .btn-tonal:hover { background: var(--surface-alt); transform: translateY(-1px); }
-
-    .meta-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-      font-size: 0.85rem;
-      color: var(--text-muted);
-    }
-    .meta-strip span { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
-
-    /* Hero Side Card */
-    .release-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 24px;
-      box-shadow: var(--shadow);
-    }
-    .release-card-top {
+    .btn-outline:hover { background: var(--accent-soft); }
+    .device-note {
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
       display: flex;
       align-items: center;
-      gap: 14px;
-      margin-bottom: 16px;
+      gap: 6px;
     }
-    .app-icon-lg {
-      width: 66px;
-      height: 66px;
-      border-radius: 20px;
-      overflow: hidden;
-      flex-shrink: 0;
-      box-shadow: 0 12px 24px rgba(8, 102, 255, 0.25);
-    }
-    .release-card h2 { font-size: 1.18rem; font-weight: 800; letter-spacing: -0.02em; }
-    .release-card .sub { font-size: 0.84rem; color: var(--text-muted); }
-    .release-summary {
-      font-size: 0.9rem;
-      color: var(--text-muted);
-      background: var(--surface-alt);
-      padding: 12px 14px;
-      border-radius: var(--radius-sm);
-      margin-bottom: 14px;
-    }
-    .release-mini-list {
-      list-style: none;
-      display: grid;
-      gap: 8px;
-      font-size: 0.86rem;
-    }
-    .release-mini-list li {
+
+    /* Notice strip */
+    .notice-card {
+      margin-top: 18px;
+      padding: 12px 16px;
+      border-radius: 14px;
       display: flex;
-      gap: 8px;
       align-items: flex-start;
-    }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--accent);
-      margin-top: 7px;
-      flex-shrink: 0;
-    }
-
-    /* Sections */
-    section { padding: 28px 0; }
-    .section-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
       gap: 12px;
-      margin-bottom: 18px;
+      font-size: 0.88rem;
+      background: var(--info-bg);
+      color: var(--info);
     }
-    .section-head h2 {
-      font-size: 1.48rem;
-      font-weight: 800;
-      letter-spacing: -0.025em;
-    }
-    .section-head span { font-size: 0.88rem; color: var(--text-muted); }
+    .notice-card.success { background: var(--success-bg); color: var(--success); }
+    .notice-card.warning { background: var(--warn-bg); color: var(--warn); }
+    .notice-card strong { display: block; font-size: 0.9rem; }
+    .notice-card p { opacity: 0.92; margin-top: 2px; font-size: 0.84rem; }
 
-    /* Screenshots */
-    .screenshots-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 16px;
+    /* Screenshots horizontal Play Store strip */
+    .shots-section {
+      padding: 20px 0 8px;
     }
-    .shot-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      overflow: hidden;
+    .shots-strip {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding: 4px 0 14px;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: thin;
+    }
+    .shot-item {
+      flex: 0 0 auto;
+      width: 196px;
+      scroll-snap-align: start;
       cursor: pointer;
-      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      transition: transform 0.18s ease;
     }
-    .shot-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
-    .shot-card img {
+    .shot-item:hover { transform: translateY(-3px); }
+    .shot-item img {
       width: 100%;
       aspect-ratio: 9 / 19;
       object-fit: cover;
+      border-radius: 14px;
       display: block;
+      border: 1px solid var(--divider);
+      box-shadow: var(--shadow-card);
       background: var(--surface-alt);
     }
-    .shot-caption {
-      padding: 12px 14px;
+    .shot-cap {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .shot-caption strong { display: block; font-size: 0.9rem; }
-    .shot-caption small { color: var(--text-muted); font-size: 0.8rem; }
 
-    /* Features */
+    /* Underline Tabs (Play Store style) */
+    .tabs-bar {
+      position: sticky;
+      top: 60px;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg) 95%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--divider);
+      margin-top: 12px;
+    }
+    .tabs-inner {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tabs-inner::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      position: relative;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      padding: 14px 18px;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: color 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); }
+    .tab-btn.active::after {
+      content: "";
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 0;
+      height: 3px;
+      border-radius: 3px 3px 0 0;
+      background: var(--accent);
+    }
+    .tab-count {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      color: var(--text-secondary);
+    }
+    .tab-btn.active .tab-count {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Tab panels */
+    .tab-panel { display: none; padding: 24px 0 12px; animation: fadeUp 0.2s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-block { margin-bottom: 28px; }
+    .section-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+    .section-title-row h2 {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .section-title-row span { font-size: 0.82rem; color: var(--text-secondary); }
+
+    .about-text {
+      font-size: 0.94rem;
+      color: var(--text-secondary);
+      max-width: 780px;
+    }
+
+    /* Feature chips + compact cards */
     .features-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
     }
     .feature-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 20px;
+      background: var(--surface-elev);
+      border: 1px solid var(--divider);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
     }
     .feature-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 14px;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
       display: grid;
       place-items: center;
-      background: var(--accent-soft);
-      color: var(--info-fg);
-      margin-bottom: 12px;
-      font-size: 1.25rem;
+      font-size: 1.15rem;
+      flex-shrink: 0;
     }
-    .feature-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
-    .feature-card p { font-size: 0.88rem; color: var(--text-muted); }
+    .feature-card h3 { font-size: 0.94rem; font-weight: 700; margin-bottom: 3px; }
+    .feature-card p { font-size: 0.84rem; color: var(--text-secondary); }
 
-    /* Install Steps */
-    .steps-grid {
+    /* Data Safety Box (Play Store style) */
+    .safety-box {
+      border: 1px solid var(--divider);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: grid;
+      gap: 14px;
+      background: var(--surface-elev);
+    }
+    .safety-row {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+    .safety-row strong { color: var(--text); display: block; font-size: 0.9rem; }
+    .safety-ico {
+      width: 24px;
+      height: 24px;
+      color: var(--accent);
+      flex-shrink: 0;
+      margin-top: 2px;
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+    }
+
+    /* Install steps */
+    .steps-list {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
+      gap: 12px;
     }
     .step-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 20px;
+      border: 1px solid var(--divider);
+      border-radius: 16px;
+      padding: 16px;
+      background: var(--surface-elev);
     }
     .step-num {
-      width: 30px;
-      height: 30px;
-      border-radius: 999px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
       background: var(--accent);
       color: #fff;
-      font-weight: 800;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
+      font-weight: 700;
       display: grid;
       place-items: center;
       margin-bottom: 10px;
     }
-    .step-card h3 { font-size: 0.96rem; font-weight: 700; margin-bottom: 5px; }
-    .step-card p { font-size: 0.86rem; color: var(--text-muted); }
+    .step-card h3 { font-size: 0.92rem; font-weight: 700; margin-bottom: 4px; }
+    .step-card p { font-size: 0.84rem; color: var(--text-secondary); }
 
-    /* Changelog */
-    .changelog-list { display: grid; gap: 14px; }
-    .changelog-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 20px 22px;
+    /* Release cards (Novidades / Correções separadas!) */
+    .feed-list { display: grid; gap: 14px; }
+    .feed-card {
+      border: 1px solid var(--divider);
+      border-radius: 16px;
+      padding: 18px 20px;
+      background: var(--surface-elev);
     }
-    .changelog-head {
+    .feed-head {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -431,43 +558,63 @@
       gap: 8px;
       margin-bottom: 12px;
     }
-    .version-badge {
+    .feed-version {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      font-weight: 800;
-      font-size: 1.05rem;
+      font-weight: 700;
+      font-size: 1rem;
     }
-    .version-tag {
-      font-size: 0.76rem;
+    .pill-tag {
+      font-size: 0.72rem;
       font-weight: 700;
       padding: 3px 10px;
       border-radius: 999px;
       background: var(--accent-soft);
-      color: var(--info-fg);
+      color: var(--accent);
     }
-    .changelog-date { font-size: 0.84rem; color: var(--text-muted); }
-    .changelog-group-title {
-      font-size: 0.76rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+    .pill-tag.fix {
+      background: var(--success-bg);
+      color: var(--success);
+    }
+    .feed-date { font-size: 0.82rem; color: var(--text-secondary); }
+    .feed-items {
+      list-style: none;
+      display: grid;
+      gap: 9px;
+    }
+    .feed-items li {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      font-size: 0.91rem;
+      color: var(--text);
+    }
+    .bullet-new, .bullet-fix {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 0.72rem;
       font-weight: 800;
-      color: var(--text-muted);
-      margin: 10px 0 6px;
+      flex-shrink: 0;
+      margin-top: 2px;
     }
-    .changelog-items { padding-left: 18px; display: grid; gap: 5px; font-size: 0.9rem; }
+    .bullet-new { background: var(--accent-soft); color: var(--accent); }
+    .bullet-fix { background: var(--success-bg); color: var(--success); }
 
     /* FAQ */
-    .faq-list { display: grid; gap: 10px; }
+    .faq-list { display: grid; gap: 8px; }
     details.faq-item {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 16px 20px;
+      border: 1px solid var(--divider);
+      border-radius: 14px;
+      padding: 14px 18px;
+      background: var(--surface-elev);
     }
     details.faq-item summary {
-      font-weight: 700;
-      font-size: 0.96rem;
+      font-weight: 600;
+      font-size: 0.93rem;
       cursor: pointer;
       list-style: none;
       display: flex;
@@ -476,70 +623,92 @@
       gap: 12px;
     }
     details.faq-item summary::-webkit-details-marker { display: none; }
-    details.faq-item summary::after { content: "+"; font-size: 1.2rem; color: var(--text-muted); }
+    details.faq-item summary::after { content: "+"; font-size: 1.2rem; color: var(--text-secondary); }
     details.faq-item[open] summary::after { content: "−"; }
-    details.faq-item p { margin-top: 10px; font-size: 0.9rem; color: var(--text-muted); }
+    details.faq-item p { margin-top: 8px; font-size: 0.88rem; color: var(--text-secondary); }
 
     /* Footer */
     footer {
-      margin-top: 28px;
-      padding: 28px 0 44px;
-      border-top: 1px solid var(--border);
-      color: var(--text-muted);
-      font-size: 0.85rem;
+      border-top: 1px solid var(--divider);
+      padding: 24px 0 40px;
+      margin-top: 16px;
+      color: var(--text-secondary);
+      font-size: 0.82rem;
     }
     .footer-inner {
       display: flex;
       flex-wrap: wrap;
-      align-items: flex-start;
       justify-content: space-between;
-      gap: 18px;
+      gap: 16px;
     }
-    .footer-links { display: flex; flex-wrap: wrap; gap: 14px; }
-    .footer-links a { color: var(--text); text-decoration: none; font-weight: 600; }
-    .footer-links a:hover { text-decoration: underline; }
-    .disclaimer { max-width: 640px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+    .footer-links a { color: var(--text-secondary); text-decoration: none; font-weight: 500; }
+    .footer-links a:hover { color: var(--text); text-decoration: underline; }
+    .disclaimer { max-width: 620px; }
 
-    /* Modal / Lightbox */
+    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
       z-index: 90;
-      background: rgba(0, 0, 0, 0.72);
+      background: rgba(0, 0, 0, 0.7);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 20px;
-      backdrop-filter: blur(6px);
+      backdrop-filter: blur(5px);
     }
     .modal-backdrop.open { display: flex; }
     .modal-box {
       background: var(--surface);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
+      border-radius: 24px;
       padding: 24px;
-      max-width: 380px;
+      max-width: 360px;
       width: 100%;
       text-align: center;
-      box-shadow: var(--shadow);
     }
     .modal-box img.qr-img {
       width: 220px;
       height: 220px;
       margin: 14px auto;
       display: block;
-      border-radius: 16px;
+      border-radius: 14px;
       background: #fff;
       padding: 10px;
     }
     .lightbox-img {
       max-width: 92vw;
-      max-height: 86vh;
-      border-radius: 20px;
+      max-height: 88vh;
+      border-radius: 18px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
     }
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #202124;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      z-index: 100;
+      display: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    }
+    .toast.show { display: block; }
     .hidden { display: none !important; }
+    .empty-msg {
+      padding: 20px;
+      border-radius: 14px;
+      border: 1px dashed var(--border);
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -547,159 +716,255 @@
     Modo pré-visualização local — alterações vindas do Painel Admin (ainda não publicadas)
   </div>
 
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <a href="#top" class="brand">
-        <span class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 108 108" width="38" height="38">
-            <defs>
-              <linearGradient id="unirGradSm" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#0866FF" />
-                <stop offset="50%" stop-color="#055BED" />
-                <stop offset="100%" stop-color="#0044CA" />
-              </linearGradient>
-            </defs>
-            <rect width="108" height="108" fill="url(#unirGradSm)" />
-            <path fill="#fff" fill-rule="evenodd" d="M 50.48,28.00 L 76.19,54.00 L 50.48,80.00 L 50.48,68.17 L 33.81,68.17 L 48.50,54.00 L 33.81,39.83 L 50.48,39.83 Z M 54.33,37.33 L 70.71,54.00 L 54.33,70.67 L 54.33,64.32 L 43.37,64.32 L 54.04,54.00 L 43.37,43.68 L 54.33,43.68 Z" />
-          </svg>
-        </span>
-        <span id="nav-app-name">SIGAA UNIR</span>
+  <!-- Store Topbar -->
+  <header class="store-header">
+    <div class="container store-header-inner">
+      <a href="#top" class="store-brand">
+        <svg viewBox="0 0 108 108" width="28" height="28" style="border-radius:7px;flex-shrink:0;" aria-hidden="true">
+          <defs>
+            <linearGradient id="unirBrand" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#0866FF" />
+              <stop offset="50%" stop-color="#055BED" />
+              <stop offset="100%" stop-color="#0044CA" />
+            </linearGradient>
+          </defs>
+          <rect width="108" height="108" fill="url(#unirBrand)" />
+          <path fill="#fff" fill-rule="evenodd" d="M 50.48,28.00 L 76.19,54.00 L 50.48,80.00 L 50.48,68.17 L 33.81,68.17 L 48.50,54.00 L 33.81,39.83 L 50.48,39.83 Z M 54.33,37.33 L 70.71,54.00 L 54.33,70.67 L 54.33,64.32 L 43.37,64.32 L 54.04,54.00 L 43.37,43.68 L 54.33,43.68 Z" />
+        </svg>
+        <span>SIGAA Store <span class="store-brand-sub">• UNIR</span></span>
       </a>
-      <div class="topbar-actions">
-        <a href="#novidades" class="icon-btn">Novidades</a>
-        <a href="#instalar" class="icon-btn">Instalar</a>
+      <div class="header-actions">
+        <button id="share-btn" class="icon-btn" type="button" aria-label="Compartilhar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <span>Compartilhar</span>
+        </button>
         <button id="theme-toggle" class="icon-btn" type="button" aria-label="Alternar tema">Tema</button>
       </div>
     </div>
   </header>
 
   <main id="top" class="container">
-    <div id="notice-banner" class="notice-banner hidden" role="status">
-      <div aria-hidden="true" style="font-size:1.2rem;line-height:1.2">ℹ️</div>
-      <div>
-        <strong id="notice-title">Aviso</strong>
-        <p id="notice-message"></p>
-      </div>
-    </div>
-
-    <section class="hero">
-      <div>
-        <div class="pill" id="hero-badge">App Android • Material 3 Expressive</div>
-        <h1 id="hero-tagline">Seu portal acadêmico da UNIR, rápido, nativo e no bolso.</h1>
-        <p class="lead" id="hero-description">
-          Consulte turmas, notas, frequência, materiais, atividades, Caixa Postal em chat, Carteirinha com QR Code do RU, cardápio offline e rematrícula.
-        </p>
-        <div class="cta-row">
-          <a id="download-btn" class="btn-primary" href="#" rel="noopener">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="7 10 12 15 17 10"/>
-              <line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            <span id="download-btn-label">Baixar APK</span>
-          </a>
-          <button id="qr-btn" class="btn-tonal" type="button">QR Code p/ celular</button>
-          <a class="btn-tonal" href="#novidades">Ver novidades</a>
-        </div>
-        <div class="meta-strip">
-          <span id="meta-version">Versão 4.6.1</span>
-          <span id="meta-size">• 3,2 MB</span>
-          <span id="meta-android">• Android 8.0+ (API 26)</span>
-          <span id="meta-date">• Atualizado em 29/12/2026</span>
-        </div>
-      </div>
-
-      <aside class="release-card">
-        <div class="release-card-top">
-          <div class="app-icon-lg" aria-hidden="true">
-            <svg viewBox="0 0 108 108" width="66" height="66">
-              <defs>
-                <linearGradient id="unirGradLg" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stop-color="#0866FF" />
-                  <stop offset="50%" stop-color="#055BED" />
-                  <stop offset="100%" stop-color="#0044CA" />
-                </linearGradient>
-              </defs>
-              <rect width="108" height="108" fill="url(#unirGradLg)" />
-              <path fill="#fff" fill-rule="evenodd" d="M 50.48,28.00 L 76.19,54.00 L 50.48,80.00 L 50.48,68.17 L 33.81,68.17 L 48.50,54.00 L 33.81,39.83 L 50.48,39.83 Z M 54.33,37.33 L 70.71,54.00 L 54.33,70.67 L 54.33,64.32 L 43.37,64.32 L 54.04,54.00 L 43.37,43.68 L 54.33,43.68 Z" />
-            </svg>
+    <!-- App Listing Header (Play Store style) -->
+    <section class="listing-hero">
+      <div class="listing-top">
+        <div class="listing-info">
+          <div class="app-title-row">
+            <div class="app-icon app-icon-mobile" aria-hidden="true">
+              <svg viewBox="0 0 108 108" width="78" height="78">
+                <defs>
+                  <linearGradient id="unirIconSm" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#0866FF" />
+                    <stop offset="50%" stop-color="#055BED" />
+                    <stop offset="100%" stop-color="#0044CA" />
+                  </linearGradient>
+                </defs>
+                <rect width="108" height="108" fill="url(#unirIconSm)" />
+                <path fill="#fff" fill-rule="evenodd" d="M 50.48,28.00 L 76.19,54.00 L 50.48,80.00 L 50.48,68.17 L 33.81,68.17 L 48.50,54.00 L 33.81,39.83 L 50.48,39.83 Z M 54.33,37.33 L 70.71,54.00 L 54.33,70.67 L 54.33,64.32 L 43.37,64.32 L 54.04,54.00 L 43.37,43.68 L 54.33,43.68 Z" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="app-title" id="app-title">SIGAA UNIR</h1>
+              <div class="app-dev">
+                <span id="app-dev">Projeto Estudantil • UNIR</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+              </div>
+              <div class="app-tags" id="app-badge">Educação • App não oficial • Material 3 Expressive</div>
+            </div>
           </div>
-          <div>
-            <h2 id="card-title">SIGAA UNIR v4.6.1</h2>
-            <div class="sub" id="card-sub">Assinado • Android APK</div>
+
+          <div class="stats-strip">
+            <div class="stat-item">
+              <span class="stat-val" id="stat-version">4.6.1</span>
+              <span class="stat-lbl">Versão atual</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-val" id="stat-size">3,2 MB</span>
+              <span class="stat-lbl">Tamanho do APK</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-val" id="stat-android">8.0+</span>
+              <span class="stat-lbl">Android mín.</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-val" id="stat-date">29/12/2026</span>
+              <span class="stat-lbl">Atualizado em</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-val">Grátis</span>
+              <span class="stat-lbl">Sem anúncios</span>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <a id="download-btn" class="btn-install" href="#" rel="noopener">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span id="download-label">Instalar APK</span>
+            </a>
+            <button id="qr-btn" class="btn-outline" type="button">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              QR Code
+            </button>
+            <button class="btn-outline" type="button" onclick="switchTab('tab-novidades')">O que há de novo</button>
+          </div>
+          <div class="device-note">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            <span>Compatível com celulares e tablets Android • Atualize por cima sem perder seus dados</span>
           </div>
         </div>
-        <div class="release-summary" id="card-summary">
-          Carregando informações da versão mais recente...
+
+        <div class="app-icon app-icon-desktop" aria-hidden="true">
+          <svg viewBox="0 0 108 108" width="112" height="112">
+            <defs>
+              <linearGradient id="unirIconLg" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#0866FF" />
+                <stop offset="50%" stop-color="#055BED" />
+                <stop offset="100%" stop-color="#0044CA" />
+              </linearGradient>
+            </defs>
+            <rect width="108" height="108" fill="url(#unirIconLg)" />
+            <path fill="#fff" fill-rule="evenodd" d="M 50.48,28.00 L 76.19,54.00 L 50.48,80.00 L 50.48,68.17 L 33.81,68.17 L 48.50,54.00 L 33.81,39.83 L 50.48,39.83 Z M 54.33,37.33 L 70.71,54.00 L 54.33,70.67 L 54.33,64.32 L 43.37,64.32 L 54.04,54.00 L 43.37,43.68 L 54.33,43.68 Z" />
+          </svg>
         </div>
-        <ul class="release-mini-list" id="card-changelog"></ul>
-      </aside>
+      </div>
+
+      <div id="notice-card" class="notice-card hidden" role="status">
+        <span aria-hidden="true" style="font-size:1.15rem;line-height:1.1">ℹ️</span>
+        <div>
+          <strong id="notice-title">Aviso</strong>
+          <p id="notice-message"></p>
+        </div>
+      </div>
     </section>
 
-    <section id="capturas" class="hidden">
-      <div class="section-head">
-        <h2>Capturas de tela</h2>
-        <span>Toque em uma imagem para ampliar</span>
-      </div>
-      <div class="screenshots-grid" id="screenshots-grid"></div>
+    <!-- Screenshots horizontal strip -->
+    <section id="capturas" class="shots-section hidden">
+      <div class="shots-strip" id="shots-strip"></div>
     </section>
 
-    <section id="recursos">
-      <div class="section-head">
-        <h2>Tudo do SIGAA no celular</h2>
-        <span>Rápido, nativo e funciona offline</span>
+    <!-- Play Store style separate Tabs -->
+    <nav class="tabs-bar" aria-label="Seções do app">
+      <div class="tabs-inner" role="tablist">
+        <button type="button" class="tab-btn active" role="tab" data-tab="tab-sobre">Sobre este app</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="tab-novidades">
+          Novidades <span class="tab-count" id="count-novidades">0</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="tab-correcoes">
+          Correções de bugs <span class="tab-count" id="count-correcoes">0</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="tab-instalar">Como instalar</button>
       </div>
-      <div class="features-grid" id="features-grid"></div>
+    </nav>
+
+    <!-- TAB 1: SOBRE ESTE APP -->
+    <section id="tab-sobre" class="tab-panel active">
+      <div class="section-block">
+        <div class="section-title-row">
+          <h2>Sobre este app</h2>
+          <span id="about-version-label">Build #22</span>
+        </div>
+        <p class="about-text" id="about-tagline" style="font-weight:500;color:var(--text);margin-bottom:8px;"></p>
+        <p class="about-text" id="about-description"></p>
+        <div class="features-grid" id="features-grid"></div>
+      </div>
+
+      <div class="section-block">
+        <div class="section-title-row">
+          <h2>Segurança dos dados</h2>
+        </div>
+        <div class="safety-box">
+          <div class="safety-row">
+            <span class="safety-ico">🔒</span>
+            <div>
+              <strong>Nenhum dado compartilhado com terceiros</strong>
+              O aplicativo se comunica apenas com os servidores oficiais da UNIR (<code>sigaa.unir.br</code> e <code>ru.unir.br</code>).
+            </div>
+          </div>
+          <div class="safety-row">
+            <span class="safety-ico">🛡️</span>
+            <div>
+              <strong>Login criptografado no próprio aparelho</strong>
+              Suas credenciais ficam salvas localmente com <code>Android Keystore AES-256-GCM</code>.
+            </div>
+          </div>
+          <div class="safety-row">
+            <span class="safety-ico">✓</span>
+            <div>
+              <strong>APK assinado e leve</strong>
+              Sempre assinado com a mesma chave de release para permitir atualizações por cima sem perder cache nem preferências.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <div class="section-title-row">
+          <h2>Perguntas frequentes</h2>
+        </div>
+        <div class="faq-list" id="faq-list"></div>
+      </div>
     </section>
 
-    <section id="instalar">
-      <div class="section-head">
-        <h2>Como instalar</h2>
-        <span>Leva menos de 1 minuto</span>
+    <!-- TAB 2: NOVIDADES (SEPARADA) -->
+    <section id="tab-novidades" class="tab-panel">
+      <div class="section-block">
+        <div class="section-title-row">
+          <h2>Novidades por versão</h2>
+          <span>Recursos e melhorias</span>
+        </div>
+        <div class="feed-list" id="novidades-list"></div>
       </div>
-      <div class="steps-grid" id="steps-grid"></div>
     </section>
 
-    <section id="novidades">
-      <div class="section-head">
-        <h2>Histórico de versões & correções</h2>
-        <span id="latest-code-label">Build atual</span>
+    <!-- TAB 3: CORREÇÕES DE BUGS (SEPARADA) -->
+    <section id="tab-correcoes" class="tab-panel">
+      <div class="section-block">
+        <div class="section-title-row">
+          <h2>Correções de bugs</h2>
+          <span>Estabilidade e ajustes</span>
+        </div>
+        <div class="feed-list" id="correcoes-list"></div>
       </div>
-      <div class="changelog-list" id="changelog-list"></div>
     </section>
 
-    <section id="faq">
-      <div class="section-head">
-        <h2>Perguntas frequentes</h2>
-        <span>Segurança e atualizações</span>
+    <!-- TAB 4: COMO INSTALAR -->
+    <section id="tab-instalar" class="tab-panel">
+      <div class="section-block">
+        <div class="section-title-row">
+          <h2>Como instalar o APK no Android</h2>
+          <span>Passo a passo rápido</span>
+        </div>
+        <div class="steps-list" id="steps-list"></div>
       </div>
-      <div class="faq-list" id="faq-list"></div>
     </section>
   </main>
 
   <footer>
     <div class="container footer-inner">
       <p class="disclaimer" id="footer-disclaimer"></p>
-      <div class="footer-links" id="footer-links">
-        <a href="admin.html">Painel Admin</a>
-      </div>
+      <div class="footer-links" id="footer-links"></div>
     </div>
   </footer>
 
   <!-- QR Modal -->
   <div id="qr-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qr-title">
     <div class="modal-box">
-      <h3 id="qr-title">Escaneie no celular</h3>
-      <p style="font-size:0.86rem;color:var(--text-muted);margin-top:4px;">Aponte a câmera para abrir esta página ou baixar o APK direto.</p>
-      <img id="qr-img" class="qr-img" alt="QR Code para download" />
-      <button type="button" class="btn-tonal" style="width:100%" onclick="closeQrModal()">Fechar</button>
+      <h3 id="qr-title">Baixar pelo celular</h3>
+      <p style="font-size:0.86rem;color:var(--text-secondary);margin-top:4px;">Aponte a câmera do Android para abrir o download direto.</p>
+      <img id="qr-img" class="qr-img" alt="QR Code" />
+      <button type="button" class="btn-outline" style="width:100%" onclick="closeQrModal()">Fechar</button>
     </div>
   </div>
 
   <!-- Lightbox -->
   <div id="lightbox" class="modal-backdrop" role="dialog" aria-modal="true" onclick="closeLightbox()">
-    <img id="lightbox-img" class="lightbox-img" alt="Captura de tela ampliada" />
+    <img id="lightbox-img" class="lightbox-img" alt="Captura ampliada" />
   </div>
+
+  <div id="toast" class="toast" role="status"></div>
 
   <script>
     const ICON_MAP = {
@@ -721,22 +986,16 @@
       releaseDate: "2026-12-29",
       minAndroid: "Android 8.0+ (API 26)",
       apkSize: "3,2 MB",
-      downloadUrl: "",
-      title: "SIGAA UNIR App v4.6.1",
-      summary: "Correções na data da rematrícula, tema padrão Azul SIGAA e banner offline integrado às cores do app.",
-      changelog: [
-        "Data oficial da Rematrícula e contagem regressiva ('Abre em Xd') no cartão principal.",
-        "Material You desligado por padrão para aplicar a cor do seu SIGAA ao entrar.",
-        "Banner de Modo Offline integrado à cor do tema ativo."
-      ]
+      downloadUrl: "https://github.com/ER1C52x/sigaa-unir-releases/releases/latest/download/app-release.apk",
+      changelog: []
     };
 
     const DEFAULT_CONFIG = {
       appName: "SIGAA UNIR",
-      badge: "App Android • Material 3 Expressive",
+      badge: "Educação • App não oficial • Material 3 Expressive",
       tagline: "Seu portal acadêmico da UNIR, rápido, nativo e no bolso.",
-      description: "Consulte turmas, notas, frequência, materiais, atividades, Caixa Postal em chat, Carteirinha com QR Code do RU, cardápio offline e rematrícula.",
-      accentColor: "#404E82",
+      description: "",
+      accentColor: "#01875F",
       disclaimer: "Aplicativo independente e não oficial, desenvolvido por estudantes da UNIR.",
       noticeBanner: { enabled: false, type: "info", title: "", message: "" },
       features: [],
@@ -746,13 +1005,6 @@
       faq: []
     };
 
-    function formatDateBR(iso) {
-      if (!iso) return "";
-      if (iso.includes("/")) return iso;
-      const parts = iso.split("-");
-      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
-    }
-
     function escapeHtml(str) {
       return String(str ?? "")
         .replace(/&/g, "&amp;")
@@ -760,6 +1012,37 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     }
+
+    function formatDateBR(iso) {
+      if (!iso) return "";
+      if (iso.includes("/")) return iso;
+      const p = iso.split("-");
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    window.switchTab = function(tabId) {
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === tabId);
+      });
+      document.querySelectorAll(".tab-panel").forEach(p => {
+        p.classList.toggle("active", p.id === tabId);
+      });
+      const bar = document.querySelector(".tabs-bar");
+      if (bar && window.scrollY > bar.offsetTop - 70) {
+        window.scrollTo({ top: bar.offsetTop - 62, behavior: "smooth" });
+      }
+    };
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
 
     function applyAccent(hex) {
       if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return;
@@ -769,80 +1052,70 @@
     }
 
     function render(config, latest) {
-      applyAccent(config.accentColor);
-      document.title = `${config.appName || "SIGAA UNIR"} — Download APK v${latest.versionName || ""}`;
-      document.getElementById("nav-app-name").textContent = config.appName || "SIGAA UNIR";
-      document.getElementById("hero-badge").textContent = config.badge || "App Android";
-      document.getElementById("hero-tagline").textContent = config.tagline || "";
-      document.getElementById("hero-description").textContent = config.description || "";
+      applyAccent(config.accentColor || "#01875F");
+      document.title = `${config.appName || "SIGAA UNIR"} — App Android`;
+      document.getElementById("app-title").textContent = config.appName || "SIGAA UNIR";
+      document.getElementById("app-badge").textContent = config.badge || "Educação • App Android";
+      document.getElementById("about-tagline").textContent = config.tagline || "";
+      document.getElementById("about-description").textContent = config.description || "";
 
-      // Notice banner
-      const banner = document.getElementById("notice-banner");
-      if (config.noticeBanner && config.noticeBanner.enabled && (config.noticeBanner.title || config.noticeBanner.message)) {
-        banner.className = `notice-banner ${config.noticeBanner.type || "info"}`;
-        document.getElementById("notice-title").textContent = config.noticeBanner.title || "Aviso";
-        document.getElementById("notice-message").textContent = config.noticeBanner.message || "";
-      } else {
-        banner.classList.add("hidden");
-      }
+      document.getElementById("stat-version").textContent = latest.versionName || "-";
+      document.getElementById("stat-size").textContent = latest.apkSize || "-";
+      document.getElementById("stat-android").textContent = (latest.minAndroid || "8.0+").replace(/Android\s*/i, "").split(" ")[0];
+      document.getElementById("stat-date").textContent = formatDateBR(latest.releaseDate) || "-";
+      document.getElementById("about-version-label").textContent = `Versão ${latest.versionName || "-"} • Build #${latest.versionCode || "-"}`;
 
       // Download button
       const dlBtn = document.getElementById("download-btn");
-      const dlLabel = document.getElementById("download-btn-label");
+      const dlLabel = document.getElementById("download-label");
       if (latest.downloadUrl && latest.downloadUrl.trim()) {
         dlBtn.href = latest.downloadUrl.trim();
         dlBtn.removeAttribute("aria-disabled");
-        dlLabel.textContent = `Baixar APK v${latest.versionName || ""}`;
+        dlLabel.textContent = `Instalar v${latest.versionName || ""}`;
       } else {
-        dlBtn.href = "#instalar";
+        dlBtn.href = "#";
         dlBtn.setAttribute("aria-disabled", "true");
-        dlLabel.textContent = `APK v${latest.versionName || ""} (configure o link no Admin)`;
+        dlLabel.textContent = "Link indisponível";
       }
 
-      document.getElementById("meta-version").textContent = `Versão ${latest.versionName || "-"}`;
-      document.getElementById("meta-size").textContent = `• ${latest.apkSize || "-"}`;
-      document.getElementById("meta-android").textContent = `• ${latest.minAndroid || "Android 8.0+"}`;
-      document.getElementById("meta-date").textContent = latest.releaseDate ? `• Atualizado em ${formatDateBR(latest.releaseDate)}` : "";
-      document.getElementById("latest-code-label").textContent = `Build #${latest.versionCode || "-"}`;
-
-      document.getElementById("card-title").textContent = latest.title || `${config.appName} v${latest.versionName}`;
-      document.getElementById("card-sub").textContent = `v${latest.versionName} • ${latest.apkSize || "APK"} • Assinado`;
-      document.getElementById("card-summary").textContent = latest.summary || "";
-
-      const miniList = document.getElementById("card-changelog");
-      miniList.innerHTML = (latest.changelog || []).slice(0, 4)
-        .map(item => `<li><span class="dot"></span><span>${escapeHtml(item)}</span></li>`)
-        .join("");
+      // Notice banner
+      const notice = document.getElementById("notice-card");
+      if (config.noticeBanner && config.noticeBanner.enabled && (config.noticeBanner.title || config.noticeBanner.message)) {
+        notice.className = `notice-card ${config.noticeBanner.type || "info"}`;
+        document.getElementById("notice-title").textContent = config.noticeBanner.title || "Aviso";
+        document.getElementById("notice-message").textContent = config.noticeBanner.message || "";
+      } else {
+        notice.classList.add("hidden");
+      }
 
       // Screenshots
-      const shotsSection = document.getElementById("capturas");
-      const shotsGrid = document.getElementById("screenshots-grid");
+      const shotsSec = document.getElementById("capturas");
+      const shotsStrip = document.getElementById("shots-strip");
       if (Array.isArray(config.screenshots) && config.screenshots.length > 0) {
-        shotsSection.classList.remove("hidden");
-        shotsGrid.innerHTML = config.screenshots.map(s => `
-          <figure class="shot-card" onclick="openLightbox('${escapeHtml(s.url)}')">
-            <img src="${escapeHtml(s.url)}" alt="${escapeHtml(s.title || "Captura do app")}" loading="lazy" />
-            <figcaption class="shot-caption">
-              <strong>${escapeHtml(s.title || "")}</strong>
-              <small>${escapeHtml(s.caption || "")}</small>
-            </figcaption>
+        shotsSec.classList.remove("hidden");
+        shotsStrip.innerHTML = config.screenshots.map(s => `
+          <figure class="shot-item" onclick="openLightbox('${escapeHtml(s.url)}')">
+            <img src="${escapeHtml(s.url)}" alt="${escapeHtml(s.title || "Captura de tela")}" loading="lazy" />
+            ${s.title ? `<figcaption class="shot-cap">${escapeHtml(s.title)}</figcaption>` : ""}
           </figure>
         `).join("");
       } else {
-        shotsSection.classList.add("hidden");
+        shotsSec.classList.add("hidden");
       }
 
       // Features
       document.getElementById("features-grid").innerHTML = (config.features || []).map(f => `
         <article class="feature-card">
           <div class="feature-icon" aria-hidden="true">${ICON_MAP[f.icon] || "✨"}</div>
-          <h3>${escapeHtml(f.title)}</h3>
-          <p>${escapeHtml(f.description)}</p>
+          <div>
+            <h3>${escapeHtml(f.title)}</h3>
+            <p>${escapeHtml(f.description)}</p>
+          </div>
         </article>
       `).join("");
 
       // Install steps
-      document.getElementById("steps-grid").innerHTML = (config.installSteps || []).map((st, idx) => `
+      document.getElementById("steps-list").innerHTML = (config.installSteps || []).map((st, idx) => `
         <article class="step-card">
           <div class="step-num">${idx + 1}</div>
           <h3>${escapeHtml(st.title)}</h3>
@@ -850,26 +1123,51 @@
         </article>
       `).join("");
 
-      // Releases
-      document.getElementById("changelog-list").innerHTML = (config.releases || []).map((r, idx) => `
-        <article class="changelog-card">
-          <div class="changelog-head">
-            <div class="version-badge">
-              <span>Versão ${escapeHtml(r.versionName)}</span>
-              ${idx === 0 ? '<span class="version-tag">Mais recente</span>' : ""}
+      // Separate Novidades & Correções de bugs tabs!
+      const releases = Array.isArray(config.releases) ? config.releases : [];
+      const novidadesEntries = releases.filter(r => Array.isArray(r.highlights) && r.highlights.length > 0);
+      const correcoesEntries = releases.filter(r => Array.isArray(r.fixes) && r.fixes.length > 0);
+
+      const totalNovidades = novidadesEntries.reduce((acc, r) => acc + r.highlights.length, 0);
+      const totalCorrecoes = correcoesEntries.reduce((acc, r) => acc + r.fixes.length, 0);
+      document.getElementById("count-novidades").textContent = totalNovidades;
+      document.getElementById("count-correcoes").textContent = totalCorrecoes;
+
+      const novList = document.getElementById("novidades-list");
+      novList.innerHTML = novidadesEntries.length
+        ? novidadesEntries.map((r, idx) => `
+          <article class="feed-card">
+            <div class="feed-head">
+              <div class="feed-version">
+                <span>Versão ${escapeHtml(r.versionName)}</span>
+                ${idx === 0 ? '<span class="pill-tag">Mais recente</span>' : ""}
+              </div>
+              <span class="feed-date">Build #${escapeHtml(r.versionCode || "")} • ${escapeHtml(formatDateBR(r.date))}</span>
             </div>
-            <span class="changelog-date">Build #${escapeHtml(r.versionCode || "")} • ${escapeHtml(formatDateBR(r.date))}</span>
-          </div>
-          ${Array.isArray(r.highlights) && r.highlights.length ? `
-            <div class="changelog-group-title">Novidades</div>
-            <ul class="changelog-items">${r.highlights.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul>
-          ` : ""}
-          ${Array.isArray(r.fixes) && r.fixes.length ? `
-            <div class="changelog-group-title">Correções de bugs</div>
-            <ul class="changelog-items">${r.fixes.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul>
-          ` : ""}
-        </article>
-      `).join("");
+            <ul class="feed-items">
+              ${r.highlights.map(item => `<li><span class="bullet-new">★</span><span>${escapeHtml(item)}</span></li>`).join("")}
+            </ul>
+          </article>
+        `).join("")
+        : `<div class="empty-msg">Nenhuma novidade registrada ainda.</div>`;
+
+      const corList = document.getElementById("correcoes-list");
+      corList.innerHTML = correcoesEntries.length
+        ? correcoesEntries.map((r, idx) => `
+          <article class="feed-card">
+            <div class="feed-head">
+              <div class="feed-version">
+                <span>Versão ${escapeHtml(r.versionName)}</span>
+                <span class="pill-tag fix">${idx === 0 ? "Últimas correções" : "Corrigido"}</span>
+              </div>
+              <span class="feed-date">Build #${escapeHtml(r.versionCode || "")} • ${escapeHtml(formatDateBR(r.date))}</span>
+            </div>
+            <ul class="feed-items">
+              ${r.fixes.map(item => `<li><span class="bullet-fix">✓</span><span>${escapeHtml(item)}</span></li>`).join("")}
+            </ul>
+          </article>
+        `).join("")
+        : `<div class="empty-msg">Nenhuma correção de bug registrada ainda.</div>`;
 
       // FAQ
       document.getElementById("faq-list").innerHTML = (config.faq || []).map(item => `
@@ -882,14 +1180,13 @@
       // Footer
       document.getElementById("footer-disclaimer").textContent = config.disclaimer || "";
       const links = [];
-      if (config.githubRepoUrl) links.push(`<a href="${escapeHtml(config.githubRepoUrl)}" target="_blank" rel="noopener">GitHub</a>`);
+      if (config.githubRepoUrl) links.push(`<a href="${escapeHtml(config.githubRepoUrl)}" target="_blank" rel="noopener">GitHub Releases</a>`);
       if (config.telegramUrl) links.push(`<a href="${escapeHtml(config.telegramUrl)}" target="_blank" rel="noopener">Grupo / Canal</a>`);
       if (config.supportEmail) links.push(`<a href="mailto:${escapeHtml(config.supportEmail)}">Suporte</a>`);
       links.push(`<a href="latest.json" target="_blank" rel="noopener">latest.json</a>`);
       links.push(`<a href="admin.html">Painel Admin</a>`);
       document.getElementById("footer-links").innerHTML = links.join("");
 
-      // QR target
       window.__qrTargetUrl = (latest.downloadUrl && latest.downloadUrl.trim()) || window.location.href;
     }
 
@@ -913,13 +1210,25 @@
       if (e.target.id === "qr-modal") closeQrModal();
     });
 
+    document.getElementById("share-btn").addEventListener("click", async () => {
+      const url = window.location.href.split("?")[0];
+      if (navigator.share) {
+        try { await navigator.share({ title: "SIGAA UNIR — App Android", url }); return; } catch {}
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("Link copiado para compartilhar!");
+      } catch {
+        showToast(url);
+      }
+    });
+
     // Theme toggle
-    const themeToggle = document.getElementById("theme-toggle");
     const savedTheme = localStorage.getItem("sigaa_web_theme");
     if (savedTheme === "dark" || savedTheme === "light") {
       document.documentElement.setAttribute("data-theme", savedTheme);
     }
-    themeToggle.addEventListener("click", () => {
+    document.getElementById("theme-toggle").addEventListener("click", () => {
       const cur = document.documentElement.getAttribute("data-theme");
       const next = cur === "dark" ? "light" : cur === "light" ? "dark" :
         (window.matchMedia("(prefers-color-scheme: dark)").matches ? "light" : "dark");
@@ -938,7 +1247,6 @@
           return;
         }
       }
-
       let config = DEFAULT_CONFIG;
       let latest = DEFAULT_LATEST;
       try {
