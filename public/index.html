@@ -642,10 +642,10 @@
             <div>
               <h1 class="app-title" id="app-title">SIGAA UNIR</h1>
               <div class="app-dev">
-                <span id="app-dev">Projeto Estudantil • UNIR</span>
+                <span id="app-dev">Não oficial • Projeto estudantil</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
               </div>
-              <div class="app-tags" id="app-badge">Educação • App não oficial • Material 3 Expressive</div>
+              <div class="app-tags" id="app-badge">Sem vínculo com a UNIR • Código aberto • Material 3 Expressive</div>
             </div>
           </div>
 
@@ -769,8 +769,8 @@
           <div class="safety-row">
             <span class="safety-ico">🔒</span>
             <div>
-              <strong>Credenciais e dados acadêmicos nunca saem do aparelho</strong>
-              Sua senha, CPF, matrícula, notas, frequência, mensagens e arquivos trafegam exclusivamente entre seu celular e os servidores oficiais da UNIR (<code>sigaa.unir.br</code> e <code>ru.unir.br</code>).
+              <strong>Conexão direta com a UNIR — nenhum dado pessoal coletado</strong>
+              Nome, curso, senha, CPF, matrícula, notas, frequência, mensagens e arquivos nunca são enviados a terceiros e trafegam exclusivamente entre seu celular e os servidores oficiais da UNIR (<code>sigaa.unir.br</code> e <code>ru.unir.br</code>).
             </div>
           </div>
           <div class="safety-row">
@@ -783,8 +783,15 @@
           <div class="safety-row">
             <span class="safety-ico">📊</span>
             <div>
-              <strong>Estatísticas transparentes com controle total</strong>
-              Ao continuar no app, estatísticas de uso (versão do app, modelo do aparelho, Android, acessos, nome e curso) são registradas para acompanhamento e melhorias, podendo ser desativadas a qualquer momento dentro do aplicativo.
+              <strong>Estatísticas técnicas 100% anônimas com exclusão em 30 dias</strong>
+              Apenas tipo (Celular/Tablet), modelo, Android, versão do app e contagem de acessos para suporte e otimização — desativável e apagável a qualquer momento no app.
+            </div>
+          </div>
+          <div class="safety-row">
+            <span class="safety-ico">💻</span>
+            <div>
+              <strong>Código-fonte aberto e auditável</strong>
+              Todo o código do app e do SDK está público no <a href="https://github.com/ER1C52x/sigaa-unir-releases" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;">GitHub</a> para verificação por qualquer estudante ou profissional de TI.
             </div>
           </div>
         </div>
@@ -815,34 +822,45 @@
       <p class="disclaimer" id="footer-disclaimer"></p>
       <div class="footer-links" id="footer-links"></div>
     </div>
-    <div class="container" style="margin-top: 14px; display: flex; align-items: center; justify-content: flex-start;">
+    <div class="container" style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-start;">
       <button type="button" id="privacy-btn" class="btn-outline" style="font-size:0.84rem;padding:8px 16px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
         <span>🛡️</span>
         <span>Aviso de Privacidade</span>
       </button>
+      <a href="https://github.com/ER1C52x/sigaa-unir-releases/blob/main/PRIVACY.md" target="_blank" rel="noopener" style="font-size:0.82rem;color:var(--text-secondary);text-decoration:underline;">
+        Política completa (PRIVACY.md)
+      </a>
     </div>
   </footer>
 
   <!-- Privacy Notice Modal -->
   <div id="privacy-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
-    <div class="modal-box" style="max-width:520px;text-align:left;max-height:86vh;overflow-y:auto;">
+    <div class="modal-box" style="max-width:540px;text-align:left;max-height:86vh;overflow-y:auto;">
       <h3 id="privacy-title" style="font-size:1.15rem;margin-bottom:4px;">🛡️ Aviso de Privacidade</h3>
-      <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:14px;">Transparência total sobre como o aplicativo SIGAA UNIR trata seus dados.</p>
+      <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:14px;">
+        App independente e não oficial (sem vínculo com a UNIR) • Última atualização: <strong>29/12/2026</strong>
+      </p>
 
-      <div style="display:grid;gap:12px;font-size:0.87rem;line-height:1.5;color:var(--text-secondary);">
+      <div style="display:grid;gap:12px;font-size:0.86rem;line-height:1.5;color:var(--text-secondary);">
         <div style="background:var(--surface-elev);border:1px solid var(--divider);border-radius:14px;padding:12px 14px;">
-          <strong style="color:var(--text);display:block;margin-bottom:3px;">🔒 O que NUNCA é coletado</strong>
-          Senha, CPF, número de matrícula, notas, frequência, histórico, mensagens da Caixa Postal e arquivos baixados nunca são enviados a terceiros. Tudo isso fica restrito ao seu dispositivo (credenciais cifradas com Android Keystore AES-256-GCM) e aos servidores oficiais da UNIR (<code>sigaa.unir.br</code> e <code>ru.unir.br</code>).
+          <strong style="color:var(--text);display:block;margin-bottom:3px;">🔒 1. O que NUNCA é coletado (100% anônimo)</strong>
+          Nome, curso, senha, CPF, matrícula, notas, frequência, histórico, mensagens da Caixa Postal, foto e arquivos nunca são coletados ou enviados a terceiros. Tudo isso fica apenas no seu aparelho (credenciais cifradas com Android Keystore AES-256-GCM) e trafega direto com os servidores oficiais da UNIR (<code>sigaa.unir.br</code> e <code>ru.unir.br</code>).
         </div>
 
         <div style="background:var(--surface-elev);border:1px solid var(--divider);border-radius:14px;padding:12px 14px;">
-          <strong style="color:var(--text);display:block;margin-bottom:3px;">📊 Estatísticas de uso — Para que são usadas</strong>
-          Para ajudar o desenvolvedor a acompanhar quantos alunos utilizam o app, planejar atualizações, identificar versões antigas e priorizar compatibilidade com aparelhos e versões do Android, o aplicativo envia ao Firebase do projeto: um identificador aleatório da instalação, versão do app, modelo do aparelho, versão do Android, data/contagem de acessos, nome e curso.
+          <strong style="color:var(--text);display:block;margin-bottom:3px;">📊 2. O que vai para o Firebase e para quê</strong>
+          Para ajudar no suporte técnico, saber se os usuários usam mais celular ou tablet (otimização de layout) e priorizar correções de compatibilidade no Android, o aplicativo envia apenas dados técnicos anônimos ao Firebase (<code>sigaa-8ee0a</code>): identificador aleatório da instalação (UUID sem vínculo com sua conta), tipo do dispositivo (<code>Celular</code> ou <code>Tablet</code>), modelo do aparelho, versão do Android, versão do app e contagem/datas de acesso.
         </div>
 
         <div style="background:var(--surface-elev);border:1px solid var(--divider);border-radius:14px;padding:12px 14px;">
-          <strong style="color:var(--text);display:block;margin-bottom:3px;">⚙️ Controle total pelo estudante</strong>
-          Ao continuar no aplicativo, você aceita este registro de estatísticas. Você pode desativar o compartilhamento de nome/curso ou desativar todas as estatísticas a qualquer momento — inclusive antes de entrar — em <em>Tela de Login → Aviso de Privacidade</em> ou <em>Perfil → Aviso de Privacidade</em> (desativar a identificação limpa seu nome e curso imediatamente).
+          <strong style="color:var(--text);display:block;margin-bottom:3px;">🧹 3. Exclusão automática em 30 dias e controle no app</strong>
+          Os dados técnicos do dispositivo (modelo, tipo, versão e horários) são excluídos automaticamente após <strong>30 dias sem uso</strong>, mantendo no histórico apenas a contagem numérica agregada. Você também pode desativar e apagar seus dados imediatamente em <em>Login → Aviso de Privacidade</em> ou <em>Perfil → Aviso de Privacidade</em>.
+        </div>
+
+        <div style="background:var(--surface-elev);border:1px solid var(--divider);border-radius:14px;padding:12px 14px;">
+          <strong style="color:var(--text);display:block;margin-bottom:3px;">✉️ 4. Contato (LGPD / remoção de dados) e Código Aberto</strong>
+          Responsável: <strong>Eric Renan</strong> • E-mail: <a href="mailto:ericrenan714@gmail.com" style="color:var(--accent);font-weight:600;">ericrenan714@gmail.com</a><br />
+          Código-fonte auditável e política completa: <a href="https://github.com/ER1C52x/sigaa-unir-releases" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;">github.com/ER1C52x/sigaa-unir-releases</a>
         </div>
       </div>
 

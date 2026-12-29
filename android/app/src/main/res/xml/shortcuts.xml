@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_ru_id"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutShortLabel="@string/shortcut_ru_short"
+        android:shortcutLongLabel="@string/shortcut_ru_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="br.unir.sigaa.app"
+            android:targetClass="br.unir.sigaa.app.MainActivity">
+            <extra android:name="extra_shortcut_action" android:value="STUDENT_ID" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_schedule"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutShortLabel="@string/shortcut_schedule_short"
+        android:shortcutLongLabel="@string/shortcut_schedule_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="br.unir.sigaa.app"
+            android:targetClass="br.unir.sigaa.app.MainActivity">
+            <extra android:name="extra_shortcut_action" android:value="SCHEDULE" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_activities"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutShortLabel="@string/shortcut_activities_short"
+        android:shortcutLongLabel="@string/shortcut_activities_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="br.unir.sigaa.app"
+            android:targetClass="br.unir.sigaa.app.MainActivity">
+            <extra android:name="extra_tab" android:value="ATIVIDADES" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_mailbox"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutShortLabel="@string/shortcut_mailbox_short"
+        android:shortcutLongLabel="@string/shortcut_mailbox_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="br.unir.sigaa.app"
+            android:targetClass="br.unir.sigaa.app.MainActivity">
+            <extra android:name="extra_tab" android:value="PORTAL" />
+            <extra android:name="extra_portal_module" android:value="CAIXA_POSTAL" />
+        </intent>
+    </shortcut>
+</shortcuts>

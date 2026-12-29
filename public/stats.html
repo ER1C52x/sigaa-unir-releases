@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Painel de Estatísticas — SIGAA UNIR App</title>
+  <title>Painel de Estatísticas Anônimas — SIGAA UNIR App</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -83,6 +83,7 @@
       background: var(--danger-bg); color: var(--danger); border: 1px solid #f4c7c3;
     }
     .alert.info { background: var(--accent-soft); color: #0c42a3; border-color: #bfd6fb; }
+    .alert.ok { background: var(--success-bg); color: var(--success); border-color: #b7e1cd; }
     details.setup-guide {
       margin-top: 16px; border: 1px solid var(--border); border-radius: 14px;
       padding: 12px 14px; background: var(--surface-alt); font-size: 0.83rem;
@@ -95,7 +96,7 @@
     }
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 12px;
       margin-bottom: 18px;
     }
@@ -105,7 +106,7 @@
     .kpi-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
     .charts-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
       gap: 14px;
       margin-bottom: 18px;
     }
@@ -136,9 +137,9 @@
     .pill {
       display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
     }
-    .pill-id { background: var(--success-bg); color: var(--success); }
-    .pill-anon { background: var(--surface-alt); color: var(--muted); }
-    .pill-ver { background: var(--accent-soft); color: var(--accent); }
+    .pill-phone { background: var(--accent-soft); color: var(--accent); }
+    .pill-tablet { background: var(--success-bg); color: var(--success); }
+    .pill-ver { background: var(--surface-alt); color: var(--text); }
     .muted { color: var(--muted); font-size: 0.78rem; }
     .hidden { display: none !important; }
     .empty { text-align: center; padding: 36px 16px; color: var(--muted); font-size: 0.9rem; }
@@ -161,8 +162,8 @@
           </svg>
         </div>
         <div>
-          <h1>Painel de Estatísticas — SIGAA UNIR</h1>
-          <p>Projeto Firebase <code>sigaa-8ee0a</code> • Acesso restrito ao desenvolvedor</p>
+          <h1>Painel de Estatísticas (100% Anônimo)</h1>
+          <p>Projeto Firebase <code>sigaa-8ee0a</code> • Retenção automática de 30 dias + histórico agregado</p>
         </div>
       </div>
       <div class="actions">
@@ -178,7 +179,7 @@
       <div class="card">
         <h2>Entrar no Painel</h2>
         <p class="muted" style="margin-bottom:16px;">
-          Autentique-se com sua conta de administrador do Firebase Authentication (<code>sigaa-8ee0a</code>) para visualizar as estatísticas do aplicativo.
+          Autentique-se com sua conta de administrador do Firebase Authentication (<code>sigaa-8ee0a</code>) para visualizar as estatísticas técnicas anônimas.
         </p>
 
         <div id="auth-error" class="alert hidden"></div>
@@ -187,11 +188,11 @@
           <div class="field">
             <label for="api-key">Chave da API da Web (Firebase Web API Key)</label>
             <input id="api-key" type="text" placeholder="AIzaSy..." required autocomplete="off" />
-            <small>Fica salva localmente apenas neste navegador. Encontre em Configurações do projeto no Firebase Console.</small>
+            <small>Fica salva localmente apenas neste navegador. Encontre em Configurações do projeto → Geral.</small>
           </div>
           <div class="field">
             <label for="email">E-mail de administrador</label>
-            <input id="email" type="email" placeholder="seu-email@exemplo.com" required autocomplete="username" />
+            <input id="email" type="email" placeholder="ericrenan714@gmail.com" required autocomplete="username" />
           </div>
           <div class="field">
             <label for="password">Senha</label>
@@ -203,12 +204,11 @@
         </form>
 
         <details class="setup-guide">
-          <summary>Primeira vez? Como ativar no Firebase Console (2 minutos)</summary>
+          <summary>Configuração única no Firebase Console (Regras + TTL de 30 dias)</summary>
           <ol>
-            <li>Abra o <a href="https://console.firebase.google.com/project/sigaa-8ee0a/firestore" target="_blank" rel="noopener">Firebase Console (<code>sigaa-8ee0a</code>)</a>.</li>
-            <li>No menu lateral em <strong>Criação → Firestore Database</strong>, clique em <strong>Criar banco de dados</strong> → selecione a localização (ex.: <code>southamerica-east1</code>) → escolha <strong>Modo de produção</strong> e crie. As regras de segurança (<code>firestore.rules</code>) são publicadas automaticamente pelo GitHub Actions.</li>
-            <li>No menu lateral em <strong>Criação → Authentication</strong>, clique em <strong>Vamos começar</strong> → ative o provedor <strong>E-mail/senha</strong> (deixe desativado o cadastro público) → vá na aba <strong>Usuários</strong> e clique em <strong>Adicionar usuário</strong> com seu e-mail e senha.</li>
-            <li>Clique na engrenagem <strong>Configurações do projeto → Geral</strong> e copie o campo <strong>Chave da API da Web</strong> (<code>AIza...</code>) para colar acima.</li>
+            <li>Abra as <a href="https://console.firebase.google.com/project/sigaa-8ee0a/firestore/databases/-default-/rules" target="_blank" rel="noopener"><strong>Regras do Firestore</strong></a>, cole o arquivo <a href="https://raw.githubusercontent.com/ER1C52x/sigaa-unir-releases/main/firestore.rules" target="_blank" rel="noopener"><code>firestore.rules</code></a> e clique em <strong>Publicar</strong>.</li>
+            <li>Para exclusão automática pelo próprio servidor do Google em 30 dias, vá em <strong>Firestore Database → TTL (Tempo de vida) → Criar política</strong>: grupo de coleções <code>app_telemetry</code>, campo de timestamp <code>expiresAt</code>. (Além disso, este painel também arquiva a contagem e apaga registros com +30 dias automaticamente ao abrir!)</li>
+            <li>Em <strong>Configurações do projeto → Geral</strong>, copie a <strong>Chave da API da Web</strong> (<code>AIza...</code>) para colar acima.</li>
           </ol>
         </details>
       </div>
@@ -220,39 +220,43 @@
       <div id="rules-help-banner" class="card hidden" style="margin-bottom:16px;border-color:#bfd6fb;background:#f4f8ff;">
         <h2 style="margin-bottom:6px;">Como resolver "Missing or insufficient permissions" (1 minuto)</h2>
         <p class="muted" style="margin-bottom:10px;">
-          Se você chegou até aqui, <strong>sua Web API Key, seu e-mail e sua senha estão 100% certos!</strong> O bloqueio acontece porque o Firestore ainda está com a regra padrão bloqueando tudo (<code>allow read, write: if false;</code>).
+          Sua Web API Key, e-mail e senha funcionaram! Falta apenas publicar as regras atualizadas de <code>firestore.rules</code> na aba Regras do Firestore.
         </p>
-        <ol style="margin-left:18px;font-size:0.84rem;color:var(--text);display:grid;gap:6px;margin-bottom:12px;">
-          <li>Abra o arquivo <a href="https://raw.githubusercontent.com/ER1C52x/sigaa-unir-releases/main/firestore.rules" target="_blank" rel="noopener"><strong>firestore.rules no GitHub</strong></a> e copie todo o conteúdo (Ctrl+A, Ctrl+C).</li>
-          <li>Abra a aba <a href="https://console.firebase.google.com/project/sigaa-8ee0a/firestore/databases/-default-/rules" target="_blank" rel="noopener"><strong>Regras do Firestore (sigaa-8ee0a)</strong></a> no Firebase Console.</li>
-          <li>Apague as regras antigas, cole o conteúdo copiado, clique em <strong>Publicar</strong> e depois clique em <strong>↻ Atualizar</strong> aqui no topo!</li>
+        <ol style="margin-left:18px;font-size:0.84rem;color:var(--text);display:grid;gap:6px;">
+          <li>Abra <a href="https://raw.githubusercontent.com/ER1C52x/sigaa-unir-releases/main/firestore.rules" target="_blank" rel="noopener"><strong>firestore.rules no GitHub</strong></a> e copie tudo (Ctrl+A, Ctrl+C).</li>
+          <li>Abra a aba <a href="https://console.firebase.google.com/project/sigaa-8ee0a/firestore/databases/-default-/rules" target="_blank" rel="noopener"><strong>Regras do Firestore (sigaa-8ee0a)</strong></a>, cole e clique em <strong>Publicar</strong>.</li>
+          <li>Clique em <strong>↻ Atualizar</strong> aqui no topo!</li>
         </ol>
       </div>
 
       <div class="kpi-grid">
         <div class="card kpi">
-          <div class="kpi-label">Instalações registradas</div>
-          <div class="kpi-value" id="kpi-total">0</div>
-          <div class="kpi-sub">Dispositivos únicos com estatísticas ativas</div>
+          <div class="kpi-label">Total histórico de instalações</div>
+          <div class="kpi-value" id="kpi-historical">0</div>
+          <div class="kpi-sub" id="kpi-historical-sub">0 ativas (30d) + 0 arquivadas</div>
         </div>
         <div class="card kpi">
-          <div class="kpi-label">Ativos (últimos 7 dias)</div>
-          <div class="kpi-value" id="kpi-active7">0</div>
-          <div class="kpi-sub" id="kpi-active24">0 nas últimas 24h</div>
+          <div class="kpi-label">Ativos (últimos 30 dias)</div>
+          <div class="kpi-value" id="kpi-active30">0</div>
+          <div class="kpi-sub" id="kpi-active7">0 nos últimos 7d • 0 em 24h</div>
         </div>
         <div class="card kpi">
-          <div class="kpi-label">Total de acessos</div>
+          <div class="kpi-label">Total histórico de acessos</div>
           <div class="kpi-value" id="kpi-logins">0</div>
-          <div class="kpi-sub">Soma de sessões/logins registrados</div>
+          <div class="kpi-sub">Sessões registradas (ativas + histórico)</div>
         </div>
         <div class="card kpi">
-          <div class="kpi-label">Identificados (opt-in)</div>
-          <div class="kpi-value" id="kpi-identified">0</div>
-          <div class="kpi-sub" id="kpi-anon-sub">0 anônimos</div>
+          <div class="kpi-label">Celulares vs. Tablets (30d)</div>
+          <div class="kpi-value" id="kpi-devices-split">0 / 0</div>
+          <div class="kpi-sub">Apenas metadados técnicos anônimos</div>
         </div>
       </div>
 
       <div class="charts-grid">
+        <div class="card">
+          <h2>Tipo de dispositivo</h2>
+          <div class="bar-list" id="chart-device-type"></div>
+        </div>
         <div class="card">
           <h2>Versões do aplicativo</h2>
           <div class="bar-list" id="chart-versions"></div>
@@ -265,11 +269,11 @@
 
       <div class="card">
         <div class="toolbar">
-          <input id="search-box" class="search-input" type="search" placeholder="Buscar por nome, curso, aparelho ou versão..." oninput="renderTable()" />
+          <input id="search-box" class="search-input" type="search" placeholder="Buscar por modelo do aparelho, Android, tipo ou versão..." oninput="renderTable()" />
           <div class="chips" id="filter-chips">
-            <button type="button" class="chip active" data-filter="all" onclick="setFilter('all')">Todos</button>
-            <button type="button" class="chip" data-filter="identified" onclick="setFilter('identified')">Identificados</button>
-            <button type="button" class="chip" data-filter="anonymous" onclick="setFilter('anonymous')">Anônimos</button>
+            <button type="button" class="chip active" data-filter="all" onclick="setFilter('all')">Todos (30d)</button>
+            <button type="button" class="chip" data-filter="Celular" onclick="setFilter('Celular')">Celulares</button>
+            <button type="button" class="chip" data-filter="Tablet" onclick="setFilter('Tablet')">Tablets</button>
             <button type="button" class="chip" data-filter="active7" onclick="setFilter('active7')">Ativos 7d</button>
           </div>
         </div>
@@ -278,19 +282,19 @@
           <table>
             <thead>
               <tr>
-                <th>Estudante / Status</th>
-                <th>Curso</th>
+                <th>ID Anônimo</th>
+                <th>Tipo</th>
                 <th>Versão</th>
                 <th>Aparelho / Android</th>
                 <th>Acessos</th>
-                <th>Último acesso</th>
+                <th>Último acesso / Expira em</th>
                 <th></th>
               </tr>
             </thead>
             <tbody id="rows-body"></tbody>
           </table>
         </div>
-        <div id="empty-state" class="empty hidden">Nenhum registro encontrado para este filtro.</div>
+        <div id="empty-state" class="empty hidden">Nenhum registro ativo encontrado para este filtro.</div>
       </div>
     </section>
   </div>
@@ -298,10 +302,13 @@
   <script>
     const PROJECT_ID = "sigaa-8ee0a";
     const COLLECTION = "app_telemetry";
+    const HISTORY_DOC = "app_stats/history";
     const STORAGE_KEY_API = "sigaa_stats_firebase_api_key";
     const STORAGE_KEY_SESSION = "sigaa_stats_auth_session";
+    const THIRTY_DAYS_MS = 30 * 86_400_000;
 
     let allDocs = [];
+    let historyStats = { archivedInstalls: 0, archivedLogins: 0, lastPurgeAt: "" };
     let currentFilter = "all";
     let authSession = null;
 
@@ -324,20 +331,21 @@
       const f = doc.fields || {};
       const str = (k) => (f[k] && f[k].stringValue) ? f[k].stringValue : "";
       const num = (k) => (f[k] && f[k].integerValue !== undefined) ? parseInt(f[k].integerValue, 10) || 0 : 0;
-      const bool = (k) => !!(f[k] && f[k].booleanValue);
+      const ts = (k) => (f[k] && f[k].timestampValue) ? f[k].timestampValue : "";
       const idFromName = (doc.name || "").split("/").pop();
+      const lastSeenAt = str("lastSeenAt");
+      const expiresAt = ts("expiresAt") || (lastSeenAt ? new Date(new Date(lastSeenAt).getTime() + THIRTY_DAYS_MS).toISOString() : "");
       return {
         installId: str("installId") || idFromName,
         appVersion: str("appVersion") || "—",
         versionCode: num("versionCode"),
+        deviceType: str("deviceType") || "Celular",
         deviceModel: str("deviceModel") || "—",
         androidVersion: str("androidVersion") || "—",
         loginCount: num("loginCount"),
         firstSeenAt: str("firstSeenAt"),
-        lastSeenAt: str("lastSeenAt"),
-        identityShared: bool("identityShared"),
-        displayName: str("displayName"),
-        course: str("course")
+        lastSeenAt,
+        expiresAt
       };
     }
 
@@ -348,11 +356,11 @@
       el.classList.remove("hidden");
     }
 
-    function showDashAlert(msg, isError = false) {
+    function showDashAlert(msg, kind = "info") {
       const el = document.getElementById("dash-alert");
       if (!msg) { el.classList.add("hidden"); return; }
       el.textContent = msg;
-      el.className = isError ? "alert" : "alert info";
+      el.className = kind === "error" ? "alert" : (kind === "ok" ? "alert ok" : "alert info");
     }
 
     function showRulesHelpBanner() {
@@ -441,12 +449,75 @@
       document.getElementById("btn-logout").classList.add("hidden");
     }
 
+    async function loadHistoryDoc() {
+      const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${HISTORY_DOC}`;
+      const res = await fetch(url, { headers: { "Authorization": `Bearer ${authSession.idToken}` } });
+      if (res.status === 404) {
+        return { archivedInstalls: 0, archivedLogins: 0, lastPurgeAt: "" };
+      }
+      if (!res.ok) return { archivedInstalls: 0, archivedLogins: 0, lastPurgeAt: "" };
+      const doc = await res.json();
+      const f = doc.fields || {};
+      return {
+        archivedInstalls: f.archivedInstalls ? parseInt(f.archivedInstalls.integerValue, 10) || 0 : 0,
+        archivedLogins: f.archivedLogins ? parseInt(f.archivedLogins.integerValue, 10) || 0 : 0,
+        lastPurgeAt: f.lastPurgeAt ? f.lastPurgeAt.stringValue || "" : ""
+      };
+    }
+
+    async function saveHistoryDoc(nextHistory) {
+      const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${HISTORY_DOC}`;
+      const payload = {
+        fields: {
+          archivedInstalls: { integerValue: String(nextHistory.archivedInstalls) },
+          archivedLogins: { integerValue: String(nextHistory.archivedLogins) },
+          lastPurgeAt: { stringValue: nextHistory.lastPurgeAt }
+        }
+      };
+      await fetch(url, {
+        method: "PATCH",
+        headers: {
+          "Authorization": `Bearer ${authSession.idToken}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      });
+    }
+
+    async function purgeExpiredDocs(expiredDocs) {
+      if (!expiredDocs.length) return 0;
+      let archivedCount = 0;
+      let archivedLogins = 0;
+      for (const doc of expiredDocs) {
+        const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${COLLECTION}/${encodeURIComponent(doc.installId)}`;
+        const delRes = await fetch(url, {
+          method: "DELETE",
+          headers: { "Authorization": `Bearer ${authSession.idToken}` }
+        });
+        if (delRes.ok || delRes.status === 404) {
+          archivedCount += 1;
+          archivedLogins += (doc.loginCount || 1);
+        }
+      }
+      if (archivedCount > 0) {
+        historyStats = {
+          archivedInstalls: (historyStats.archivedInstalls || 0) + archivedCount,
+          archivedLogins: (historyStats.archivedLogins || 0) + archivedLogins,
+          lastPurgeAt: new Date().toISOString().slice(0, 19) + "Z"
+        };
+        await saveHistoryDoc(historyStats);
+      }
+      return archivedCount;
+    }
+
     async function loadTelemetry() {
       hideRulesHelpBanner();
-      showDashAlert("Carregando estatísticas do Firestore...");
+      showDashAlert("Carregando estatísticas anônimas do Firestore...", "info");
       try {
         const ok = await refreshIdTokenIfNeeded();
         if (!ok) { logout(); showAuthError("Sessão expirada. Entre novamente."); return; }
+
+        historyStats = await loadHistoryDoc();
 
         const collected = [];
         let pageToken = "";
@@ -464,7 +535,7 @@
             }
             if (res.status === 403 || msg.includes("insufficient permissions")) {
               showRulesHelpBanner();
-              throw new Error("Seu login e sua Web API Key funcionaram! Falta apenas colar e publicar as regras (firestore.rules) na aba Regras do Firestore Database.");
+              throw new Error("Seu login e sua Web API Key funcionaram! Falta apenas publicar o arquivo firestore.rules atualizado na aba Regras do Firestore.");
             }
             throw new Error(`Erro ao ler Firestore: ${msg}`);
           }
@@ -474,12 +545,33 @@
           pageToken = data.nextPageToken || "";
         } while (pageToken);
 
-        collected.sort((a, b) => (b.lastSeenAt || "").localeCompare(a.lastSeenAt || ""));
-        allDocs = collected;
-        showDashAlert("");
+        // Retenção de 30 dias: arquiva apenas a contagem numérica e apaga metadados expirados
+        const now = Date.now();
+        const expired = [];
+        const active = [];
+        for (const d of collected) {
+          const expMs = d.expiresAt ? new Date(d.expiresAt).getTime() : 0;
+          const lastMs = d.lastSeenAt ? new Date(d.lastSeenAt).getTime() : 0;
+          const isExpired = (expMs > 0 && expMs <= now) || (lastMs > 0 && (now - lastMs) > THIRTY_DAYS_MS);
+          if (isExpired) expired.push(d);
+          else active.push(d);
+        }
+
+        let purged = 0;
+        if (expired.length > 0) {
+          purged = await purgeExpiredDocs(expired);
+        }
+
+        active.sort((a, b) => (b.lastSeenAt || "").localeCompare(a.lastSeenAt || ""));
+        allDocs = active;
+        if (purged > 0) {
+          showDashAlert(`Limpeza automática de 30 dias: ${purged} registro(s) expirado(s) removido(s) e somado(s) ao total histórico.`, "ok");
+        } else {
+          showDashAlert("");
+        }
         renderDashboard();
       } catch (err) {
-        showDashAlert(err.message || "Falha ao carregar dados.", true);
+        showDashAlert(err.message || "Falha ao carregar dados.", "error");
       }
     }
 
@@ -487,7 +579,7 @@
       const el = document.getElementById(containerId);
       const entries = Object.entries(countMap).sort((a, b) => b[1] - a[1]).slice(0, 6);
       if (!entries.length) {
-        el.innerHTML = `<div class="muted">Sem dados ainda.</div>`;
+        el.innerHTML = `<div class="muted">Sem dados ativos ainda.</div>`;
         return;
       }
       el.innerHTML = entries.map(([label, count]) => {
@@ -507,29 +599,36 @@
     function renderDashboard() {
       const now = Date.now();
       const dayMs = 86_400_000;
-      const total = allDocs.length;
+      const activeTotal = allDocs.length;
+      const histTotal = activeTotal + (historyStats.archivedInstalls || 0);
       const active7 = allDocs.filter(d => d.lastSeenAt && (now - new Date(d.lastSeenAt).getTime()) <= 7 * dayMs).length;
       const active24 = allDocs.filter(d => d.lastSeenAt && (now - new Date(d.lastSeenAt).getTime()) <= dayMs).length;
-      const logins = allDocs.reduce((acc, d) => acc + (d.loginCount || 0), 0);
-      const identified = allDocs.filter(d => d.identityShared && d.displayName).length;
+      const activeLogins = allDocs.reduce((acc, d) => acc + (d.loginCount || 0), 0);
+      const totalLogins = activeLogins + (historyStats.archivedLogins || 0);
+      const phones = allDocs.filter(d => d.deviceType !== "Tablet").length;
+      const tablets = allDocs.filter(d => d.deviceType === "Tablet").length;
 
-      document.getElementById("kpi-total").textContent = total;
-      document.getElementById("kpi-active7").textContent = active7;
-      document.getElementById("kpi-active24").textContent = `${active24} nas últimas 24h`;
-      document.getElementById("kpi-logins").textContent = logins;
-      document.getElementById("kpi-identified").textContent = identified;
-      document.getElementById("kpi-anon-sub").textContent = `${total - identified} anônimos`;
+      document.getElementById("kpi-historical").textContent = histTotal;
+      document.getElementById("kpi-historical-sub").textContent = `${activeTotal} ativas (30d) + ${historyStats.archivedInstalls || 0} arquivadas`;
+      document.getElementById("kpi-active30").textContent = activeTotal;
+      document.getElementById("kpi-active7").textContent = `${active7} nos últimos 7d • ${active24} em 24h`;
+      document.getElementById("kpi-logins").textContent = totalLogins;
+      document.getElementById("kpi-devices-split").textContent = `${phones} / ${tablets}`;
 
+      const typeMap = {};
       const verMap = {};
       const androidMap = {};
       for (const d of allDocs) {
+        const tKey = d.deviceType === "Tablet" ? "Tablet" : "Celular";
+        typeMap[tKey] = (typeMap[tKey] || 0) + 1;
         const vKey = `v${d.appVersion}`;
         verMap[vKey] = (verMap[vKey] || 0) + 1;
         const aKey = (d.androidVersion || "Desconhecido").replace(/\s*\(API.*\)/, "");
         androidMap[aKey] = (androidMap[aKey] || 0) + 1;
       }
-      renderBars("chart-versions", verMap, total);
-      renderBars("chart-android", androidMap, total);
+      renderBars("chart-device-type", typeMap, activeTotal);
+      renderBars("chart-versions", verMap, activeTotal);
+      renderBars("chart-android", androidMap, activeTotal);
       renderTable();
     }
 
@@ -545,11 +644,11 @@
       const q = (document.getElementById("search-box").value || "").trim().toLowerCase();
       const now = Date.now();
       const filtered = allDocs.filter(d => {
-        if (currentFilter === "identified" && !(d.identityShared && d.displayName)) return false;
-        if (currentFilter === "anonymous" && (d.identityShared && d.displayName)) return false;
+        if (currentFilter === "Celular" && d.deviceType === "Tablet") return false;
+        if (currentFilter === "Tablet" && d.deviceType !== "Tablet") return false;
         if (currentFilter === "active7" && (!d.lastSeenAt || (now - new Date(d.lastSeenAt).getTime()) > 7 * 86_400_000)) return false;
         if (!q) return true;
-        const hay = `${d.displayName} ${d.course} ${d.deviceModel} ${d.androidVersion} ${d.appVersion} ${d.installId}`.toLowerCase();
+        const hay = `${d.deviceType} ${d.deviceModel} ${d.androidVersion} ${d.appVersion} ${d.installId}`.toLowerCase();
         return hay.includes(q);
       });
 
@@ -562,19 +661,15 @@
       }
       empty.classList.add("hidden");
       tbody.innerHTML = filtered.map(d => {
-        const hasId = d.identityShared && d.displayName;
+        const isTablet = d.deviceType === "Tablet";
         return `
           <tr>
-            <td>
-              ${hasId
-                ? `<strong>${esc(d.displayName)}</strong><div><span class="pill pill-id">Opt-in</span></div>`
-                : `<span class="pill pill-anon">Anônimo</span><div class="muted">${esc(d.installId.slice(0, 8))}…</div>`}
-            </td>
-            <td>${hasId && d.course ? esc(d.course) : '<span class="muted">—</span>'}</td>
+            <td><code>${esc(d.installId.slice(0, 8))}…</code></td>
+            <td><span class="pill ${isTablet ? "pill-tablet" : "pill-phone"}">${isTablet ? "Tablet" : "Celular"}</span></td>
             <td><span class="pill pill-ver">v${esc(d.appVersion)}</span><div class="muted">#${d.versionCode}</div></td>
             <td><div>${esc(d.deviceModel)}</div><div class="muted">${esc(d.androidVersion)}</div></td>
             <td><strong>${d.loginCount}</strong></td>
-            <td><div>${esc(fmtDate(d.lastSeenAt))}</div><div class="muted">1º: ${esc(fmtDate(d.firstSeenAt))}</div></td>
+            <td><div>${esc(fmtDate(d.lastSeenAt))}</div><div class="muted">Expira: ${esc(fmtDate(d.expiresAt))}</div></td>
             <td>
               <button type="button" class="btn btn-sm btn-danger" onclick="deleteEntry('${esc(d.installId)}')">Excluir</button>
             </td>
@@ -584,7 +679,7 @@
     }
 
     async function deleteEntry(installId) {
-      if (!confirm("Remover este registro das estatísticas?")) return;
+      if (!confirm("Remover este registro técnico anônimo?")) return;
       try {
         await refreshIdTokenIfNeeded();
         const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${COLLECTION}/${encodeURIComponent(installId)}`;
@@ -596,12 +691,12 @@
         allDocs = allDocs.filter(d => d.installId !== installId);
         renderDashboard();
       } catch (err) {
-        showDashAlert(`Erro ao excluir registro: ${err.message}`, true);
+        showDashAlert(`Erro ao excluir registro: ${err.message}`, "error");
       }
     }
 
     function exportCsv() {
-      const headers = ["installId", "identityShared", "displayName", "course", "appVersion", "versionCode", "deviceModel", "androidVersion", "loginCount", "firstSeenAt", "lastSeenAt"];
+      const headers = ["installId", "deviceType", "appVersion", "versionCode", "deviceModel", "androidVersion", "loginCount", "firstSeenAt", "lastSeenAt", "expiresAt"];
       const csvRows = [headers.join(",")];
       for (const d of allDocs) {
         csvRows.push(headers.map(h => `"${String(d[h] ?? "").replace(/"/g, '""')}"`).join(","));
@@ -609,11 +704,10 @@
       const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `sigaa-unir-stats-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `sigaa-unir-stats-anon-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
     }
 
-    // Boot
     (function init() {
       const savedKey = localStorage.getItem(STORAGE_KEY_API);
       if (savedKey) document.getElementById("api-key").value = savedKey;

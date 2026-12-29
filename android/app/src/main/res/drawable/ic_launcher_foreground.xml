@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Seta geométrica oficial UNIR em vetor branco vazado na safe-zone do Adaptive Icon -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M 50.48,28.00 L 76.19,54.00 L 50.48,80.00 L 50.48,68.17 L 33.81,68.17 L 48.50,54.00 L 33.81,39.83 L 50.48,39.83 Z M 54.33,37.33 L 70.71,54.00 L 54.33,70.67 L 54.33,64.32 L 43.37,64.32 L 54.04,54.00 L 43.37,43.68 L 54.33,43.68 Z" />
+</vector>

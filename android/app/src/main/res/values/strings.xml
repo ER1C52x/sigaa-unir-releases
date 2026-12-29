@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">SIGAA UNIR</string>
+    <string name="shortcut_ru_short">Carteirinha RU</string>
+    <string name="shortcut_ru_long">Carteirinha e QR Code do RU</string>
+    <string name="shortcut_schedule_short">Horários</string>
+    <string name="shortcut_schedule_long">Horários de Hoje</string>
+    <string name="shortcut_activities_short">Atividades</string>
+    <string name="shortcut_activities_long">Atividades Pendentes</string>
+    <string name="shortcut_mailbox_short">Caixa Postal</string>
+    <string name="shortcut_mailbox_long">Mensagens da Caixa Postal</string>
+    <string name="widget_deadlines_desc">Próximas entregas, tarefas e provas do SIGAA UNIR</string>
+</resources>

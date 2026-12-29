@@ -1,15 +1,17 @@
 {
-  "versionCode": 26,
-  "versionName": "4.8.1",
+  "versionCode": 27,
+  "versionName": "4.9.0",
   "releaseDate": "2026-12-29",
   "minAndroid": "Android 8.0+ (API 26)",
   "apkSize": "3,2 MB",
-  "downloadUrl": "https://github.com/ER1C52x/sigaa-unir-releases/releases/download/v4.8.1/sigaa-v4.8.1.apk",
+  "downloadUrl": "https://github.com/ER1C52x/sigaa-unir-releases/releases/download/v4.9.0/sigaa-v4.9.0.apk",
   "pageUrl": "https://sigaa-8ee0a.web.app",
   "mandatory": false,
-  "title": "SIGAA UNIR App v4.8.1",
-  "summary": "Aviso de privacidade transparente direto na tela de Login com preferências configuráveis antes mesmo de entrar.",
+  "title": "SIGAA UNIR App v4.9.0",
+  "summary": "Privacidade 100% anônima (zero coleta de nome ou curso), exclusão automática em 30 dias, botão para apagar dados, Perfil reorganizado e código-fonte aberto no GitHub.",
   "changelog": [
-    "Aviso claro de privacidade direto na tela de Login com opção de estatísticas e identificação ativada por padrão ao continuar (desativável a qualquer momento em Login ou Perfil → Aviso de Privacidade)."
+    "App 100% anônimo: removida completamente qualquer coleta de nome ou curso; apenas metadados técnicos anônimos (Celular/Tablet, modelo, Android e versão) com exclusão automática após 30 dias.",
+    "Novo botão 'Desativar e apagar meus dados' + contato do desenvolvedor (ericrenan714@gmail.com) no Aviso de Privacidade (Login e Perfil).",
+    "Tela de Login agora exibe claramente 'App não oficial, sem vínculo com a UNIR' e aba Perfil reorganizada com seção 'Transparência & Sobre' e link direto para o código-fonte público no GitHub."
   ]
 }

@@ -1,19 +1,19 @@
 {
   "appName": "SIGAA UNIR",
-  "badge": "App Android • Material 3 Expressive",
-  "tagline": "Seu portal acadêmico da UNIR, rápido, nativo e no bolso.",
-  "description": "Consulte turmas, notas, frequência, materiais, atividades, Caixa Postal em chat, Carteirinha com QR Code do RU, cardápio offline e rematrícula — tudo com login automático e criptografia local.",
+  "badge": "Não oficial • Projeto estudantil • Sem vínculo com a UNIR • Código aberto",
+  "tagline": "Seu portal acadêmico da UNIR, rápido, nativo, aberto e no bolso.",
+  "description": "Consulte turmas, notas, frequência, materiais, atividades, Caixa Postal em chat, Carteirinha com QR Code do RU, cardápio offline e rematrícula — com login direto na UNIR, criptografia local e código-fonte público.",
   "accentColor": "#404E82",
   "accentName": "Azul SIGAA",
-  "supportEmail": "",
+  "supportEmail": "ericrenan714@gmail.com",
   "githubRepoUrl": "https://github.com/ER1C52x/sigaa-unir-releases",
   "telegramUrl": "",
-  "disclaimer": "Aplicativo independente e não oficial, desenvolvido por estudantes da UNIR. Todos os dados são acessados diretamente nos servidores oficiais (sigaa.unir.br e ru.unir.br).",
+  "disclaimer": "Aplicativo independente e não oficial, desenvolvido por estudantes sem vínculo ou endosso da UNIR. Todas as credenciais e dados acadêmicos são acessados diretamente nos servidores oficiais (sigaa.unir.br e ru.unir.br).",
   "noticeBanner": {
     "enabled": true,
     "type": "info",
-    "title": "Novidade na v4.8.1",
-    "message": "Correção definitiva da data da Matrícula Online (rápida e com cache offline) + Aviso de Privacidade transparente direto na tela de Login e no Perfil."
+    "title": "Transparência total na v4.9.0",
+    "message": "Código-fonte aberto no GitHub, coleta 100% anônima (zero nome/curso) com exclusão automática em 30 dias, botão para apagar dados e aba Perfil reorganizada."
   },
   "features": [
     {
@@ -49,6 +49,20 @@
   ],
   "screenshots": [],
   "releases": [
+    {
+      "versionName": "4.9.0",
+      "versionCode": 27,
+      "date": "29/12/2026",
+      "highlights": [
+        "Privacidade 100% anônima: removida totalmente qualquer coleta de nome ou curso; apenas metadados técnicos anônimos (Celular/Tablet, modelo, Android e versão) com exclusão automática em 30 dias.",
+        "Botão 'Desativar e apagar meus dados' e e-mail de contato do desenvolvedor (ericrenan714@gmail.com) disponíveis no Aviso de Privacidade (Login e Perfil).",
+        "Aba Perfil reorganizada com nova seção 'Transparência & Sobre' e link direto para o repositório público de código aberto no GitHub.",
+        "Tela de Login agora exibe claramente 'App não oficial, sem vínculo com a UNIR'."
+      ],
+      "fixes": [
+        "Limpeza automática de chaves antigas de preferência de identidade no aparelho ao atualizar."
+      ]
+    },
     {
       "versionName": "4.8.1",
       "versionCode": 26,

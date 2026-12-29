@@ -1,0 +1,17 @@
+# Build & Android secrets
+*.keystore
+*.jks
+local.properties
+android/.gradle/
+android/.idea/
+android/build/
+android/app/build/
+android/sigaa-sdk/build/
+*.hprof
+
+# Firebase local artifacts
+.firebase/
+firebase-debug.log
+firestore-debug.log
+.env
+*.local

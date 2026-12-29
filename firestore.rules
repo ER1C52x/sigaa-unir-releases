@@ -7,29 +7,47 @@ rules_version = '2';
 // Firebase Project: sigaa-8ee0a (Cloud Firestore Standard mode)
 //
 // Collection: app_telemetry
-// Document ID: {installId} — UUID-like installation identifier matching ^[a-zA-Z0-9_-]{8,64}$
+// Document ID: {installId} — UUIDv4 / safe installation identifier matching ^[a-zA-Z0-9_-]{8,64}$
+// Privacy Model: 100% anonymous technical telemetry with 30-day Firestore TTL. ZERO PII is allowed
+//   (no identityShared, displayName, course, email, CPF, matricula, or any personal data).
 // Access Pattern:
-//   - Android app (unauthenticated REST API): create/update its own telemetry document only,
-//     strictly constrained by schema, type, size, immutability, monotonicity, and privacy rules.
-//     Cannot read, list, or delete any documents.
+//   - Android app (unauthenticated REST API):
+//       * create/update its own telemetry document only, strictly constrained by exact 10-field
+//         schema, types, size bounds, deviceType enum, immutability, monotonicity, and 30-day TTL.
+//       * self-delete ONLY when knowing its own high-entropy UUIDv4 installId
+//         (^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$).
+//         Because `read` (both `get` and `list`) is strictly admin-only, unauthenticated clients
+//         cannot enumerate or probe installIds; a random 122-bit UUIDv4 acts as an unguessable
+//         capability token allowing clean opt-out self-deletion.
 //   - Private Web Stats Panel (Firebase Auth Email/Password or Google sign-in):
-//     full read (get/list/query) and delete access for authenticated non-anonymous admins.
-//     NOTE: Accounts created manually in Firebase Console may have email_verified == false;
-//     ensure public self-registration is disabled in Firebase Auth, or further harden isAdmin()
-//     with custom claims / an explicit UID or email allowlist before broad production rollout.
+//       * full read (get/list/query) and delete access for authenticated non-anonymous admins.
+//       * NOTE: Accounts created manually in Firebase Console may have email_verified == false;
+//         ensure public self-registration is disabled in Firebase Auth, or further harden isAdmin()
+//         with custom claims / an explicit UID or email allowlist before broad production rollout.
 //
-// Fields (all 11 required on both create and update; no extraneous fields allowed):
-//   - installId:      string (required, immutable, must equal {installId} path param, ^[a-zA-Z0-9_-]{8,64}$)
-//   - appVersion:     string (required, length 1..24) - app semantic version name
-//   - versionCode:    int    (required, range 1..99999) - Android versionCode
-//   - deviceModel:    string (required, length 0..80) - device model label
-//   - androidVersion: string (required, length 0..32) - Android OS version string
-//   - loginCount:     int    (required, range 1..1000000, monotonic non-decreasing on update)
-//   - firstSeenAt:    string (required, immutable, length 10..40) - initial ISO-8601 timestamp/date string
-//   - lastSeenAt:     string (required, length 10..40) - latest ISO-8601 timestamp/date string
-//   - identityShared: bool   (required) - opt-in flag for sharing displayName and course
-//   - displayName:    string (required, length 0..120; MUST be '' when identityShared == false)
-//   - course:         string (required, length 0..120; MUST be '' when identityShared == false)
+// Fields on app_telemetry/{installId} (exact 10 required on BOTH create and update; no extra fields):
+//   - installId:      string    (required, immutable, must equal {installId}, ^[a-zA-Z0-9_-]{8,64}$)
+//   - appVersion:     string    (required, length 1..24) - app semantic version name
+//   - versionCode:    int       (required, range 1..99999) - Android versionCode
+//   - deviceType:     string    (required, enum: 'Celular' | 'Tablet') - device form factor
+//   - deviceModel:    string    (required, length 0..80) - device model label
+//   - androidVersion: string    (required, length 0..32) - Android OS version string
+//   - loginCount:     int       (required, range 1..1000000, monotonic non-decreasing on update)
+//   - firstSeenAt:    string    (required, immutable, length 10..40) - initial ISO-8601 date/time string
+//   - lastSeenAt:     string    (required, length 10..40) - latest ISO-8601 date/time string
+//   - expiresAt:      timestamp (required, Firestore TTL: > request.time && <= request.time + 35d)
+//
+// Collection: app_stats
+// Document ID: history (singleton aggregate counter persisted by the admin Stats Panel after
+//   purging >30-day device telemetry documents)
+// Access Pattern:
+//   - Private Web Stats Panel (admin-only): read, create, update, delete on app_stats/history.
+//   - Unauthenticated / anonymous callers: denied.
+//
+// Fields on app_stats/history (exact 3 required on BOTH create and update; no extra fields):
+//   - archivedInstalls: int    (required, range 0..100000000) - cumulative purged install count
+//   - archivedLogins:   int    (required, range 0..1000000000) - cumulative purged login count
+//   - lastPurgeAt:      string (required, length 10..40) - ISO-8601 timestamp of last purge
 //
 // ===============================================================
 
@@ -90,33 +108,42 @@ service cloud.firestore {
              installId.matches('^[a-zA-Z0-9_-]{8,64}$');
     }
 
-    // ===============================================================
-    // Domain Validators
-    // ===============================================================
-
-    // Enforce opt-in privacy invariant: when identityShared is false,
-    // both displayName and course must be empty strings.
-    function isValidTelemetryPrivacy(data) {
-      return data.identityShared is bool &&
-             (data.identityShared == true ||
-              (data.displayName == '' && data.course == ''));
+    // Validate high-entropy UUID format required for unauthenticated self-deletion
+    function isUuidInstallId(installId) {
+      return installId is string &&
+             installId.matches('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
     }
 
-    // Validate full schema, types, bounds, path binding, and privacy rules
-    // Called on BOTH create and update to prevent update-bypass vulnerabilities.
+    // Validate deviceType enum ('Celular' or 'Tablet')
+    function isValidDeviceType(val) {
+      return val is string &&
+             val in ['Celular', 'Tablet'];
+    }
+
+    // Validate 30-day TTL expiration timestamp (allows slight client clock skew up to 35 days)
+    function isValidExpiration(ts) {
+      return ts is timestamp &&
+             ts > request.time &&
+             ts <= request.time + duration.value(35, 'd');
+    }
+
+    // ===============================================================
+    // Domain Validators (Called on BOTH create and update)
+    // ===============================================================
+
+    // Validate full anonymous telemetry schema, types, bounds, path binding, enum, and TTL
     function isValidTelemetry(data, installId) {
       let telemetryFields = [
         'installId',
         'appVersion',
         'versionCode',
+        'deviceType',
         'deviceModel',
         'androidVersion',
         'loginCount',
         'firstSeenAt',
         'lastSeenAt',
-        'identityShared',
-        'displayName',
-        'course'
+        'expiresAt'
       ];
 
       return isValidInstallId(installId) &&
@@ -126,23 +153,38 @@ service cloud.firestore {
              data.installId == installId &&
              isValidString(data.appVersion, 1, 24) &&
              isValidInt(data.versionCode, 1, 99999) &&
+             isValidDeviceType(data.deviceType) &&
              isValidString(data.deviceModel, 0, 80) &&
              isValidString(data.androidVersion, 0, 32) &&
              isValidInt(data.loginCount, 1, 1000000) &&
              isValidString(data.firstSeenAt, 10, 40) &&
              isValidString(data.lastSeenAt, 10, 40) &&
-             isValidString(data.displayName, 0, 120) &&
-             isValidString(data.course, 0, 120) &&
-             isValidTelemetryPrivacy(data);
+             isValidExpiration(data.expiresAt);
     }
 
-    // Validate update-specific invariants (immutability and monotonic loginCount)
+    // Validate update-specific invariants (immutability of installId & firstSeenAt, monotonic loginCount)
     function isValidTelemetryUpdate(installId) {
       return isValidTelemetry(request.resource.data, installId) &&
              areImmutableFieldsUnchanged(['installId', 'firstSeenAt']) &&
+             request.resource.data.installId == resource.data.installId &&
              request.resource.data.firstSeenAt == resource.data.firstSeenAt &&
              resource.data.loginCount is int &&
              request.resource.data.loginCount >= resource.data.loginCount;
+    }
+
+    // Validate historical aggregate counters stored in app_stats/history
+    function isValidStatsHistory(data) {
+      let historyFields = [
+        'archivedInstalls',
+        'archivedLogins',
+        'lastPurgeAt'
+      ];
+
+      return hasOnlyAllowedFields(data, historyFields) &&
+             hasRequiredFields(data, historyFields) &&
+             isValidInt(data.archivedInstalls, 0, 100000000) &&
+             isValidInt(data.archivedLogins, 0, 1000000000) &&
+             isValidString(data.lastPurgeAt, 10, 40);
     }
 
     // ===============================================================
@@ -150,13 +192,28 @@ service cloud.firestore {
     // ===============================================================
 
     match /app_telemetry/{installId} {
-      // Only authenticated non-anonymous admins (Stats Panel) may read or delete telemetry
-      allow read, delete: if isAdmin();
+      // Strictly admin-only read (both get and list) so unauthenticated callers can never
+      // read telemetry records or enumerate/discover installIds.
+      allow read: if isAdmin();
 
-      // Android app may create or update its own telemetry document via REST API
-      // only when all schema, type, size, immutability, monotonicity, and privacy checks pass
+      // Android app may create or update its own anonymous telemetry document via REST API
+      // only when all schema, type, size, enum, TTL, immutability, and monotonicity checks pass.
       allow create: if isValidTelemetry(request.resource.data, installId);
       allow update: if isValidTelemetryUpdate(installId);
+
+      // Admin Stats Panel may delete any telemetry document.
+      // Android app may also self-delete its own document on opt-out using its high-entropy
+      // UUIDv4 installId (non-enumerable because read/list remain strictly admin-only).
+      allow delete: if isAdmin() || isUuidInstallId(installId);
+    }
+
+    match /app_stats/{docId} {
+      // Admin-only access to historical aggregate statistics (e.g., app_stats/history).
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() &&
+                               docId == 'history' &&
+                               isValidStatsHistory(request.resource.data);
+      allow delete: if isAdmin() && docId == 'history';
     }
 
     // Default deny all other collections, subcollections, and paths
