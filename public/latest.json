@@ -1,18 +1,17 @@
 {
-  "versionCode": 23,
-  "versionName": "4.7.0",
+  "versionCode": 24,
+  "versionName": "4.7.1",
   "releaseDate": "2026-12-29",
   "minAndroid": "Android 8.0+ (API 26)",
   "apkSize": "3,2 MB",
-  "downloadUrl": "https://github.com/ER1C52x/sigaa-unir-releases/releases/download/v4.7.0/sigaa-v4.7.0.apk",
+  "downloadUrl": "https://github.com/ER1C52x/sigaa-unir-releases/releases/download/v4.7.1/sigaa-v4.7.1.apk",
   "pageUrl": "https://sigaa-8ee0a.web.app",
   "mandatory": false,
-  "title": "SIGAA UNIR App v4.7.0",
-  "summary": "Verificador automático de atualizações (notificação + aviso no topo da tela inicial) e correções na aba de Matrícula Online.",
+  "title": "SIGAA UNIR App v4.7.1",
+  "summary": "Interface otimizada para modo paisagem e telas grandes, além de correção definitiva na data da Matrícula Online.",
   "changelog": [
-    "Verificador automático de atualizações integrado: envia notificação e mostra aviso no topo da tela inicial quando há nova versão.",
-    "Identificação corrigida para 'Matrícula Online / Matrícula On-Line' com data de abertura e contagem regressiva no cartão principal.",
-    "Removido o aviso indesejado sobre período de trancamento na seção de Matrícula.",
-    "Arquivo APK agora nomeado no padrão sigaa-vX.Y.Z.apk."
+    "Tela de Avaliação Institucional agora posiciona Rascunho e Finalizar no cabeçalho em modo paisagem/telas grandes, liberando muito mais área útil.",
+    "Barra lateral ocultada automaticamente em pesquisas e chat para aproveitamento total da tela, Portal com barra compacta em paisagem e Turmas/Notas em 2 colunas.",
+    "Correção definitiva na exibição da data de abertura e contagem regressiva da Matrícula Online (busca ordenada do calendário mais recente/futuro primeiro)."
   ]
 }

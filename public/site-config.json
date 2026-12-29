@@ -12,8 +12,8 @@
   "noticeBanner": {
     "enabled": true,
     "type": "info",
-    "title": "Novidade na v4.7.0",
-    "message": "Agora o app avisa automaticamente quando sai uma versão nova (por notificação e no topo da tela inicial) e a aba de Matrícula Online está ainda mais limpa."
+    "title": "Novidade na v4.7.1",
+    "message": "Muito mais aproveitamento de tela em modo paisagem e tablets (incluindo pesquisas institucionais) e correção definitiva na data da Matrícula Online."
   },
   "features": [
     {
@@ -49,6 +49,20 @@
   ],
   "screenshots": [],
   "releases": [
+    {
+      "versionName": "4.7.1",
+      "versionCode": 24,
+      "date": "29/12/2026",
+      "highlights": [
+        "Tela de Avaliação Institucional reformulada para modo paisagem e tablets: botões 'Rascunho' e 'Finalizar' agora ficam no cabeçalho ao lado do título, liberando toda a parte inferior.",
+        "Navegação lateral oculta automaticamente durante pesquisas institucionais e conversas do chat para máximo aproveitamento da tela.",
+        "Portal UNIR com cabeçalho compacto em modo paisagem e telas de Turmas e Notas organizadas em 2 colunas a partir de 600dp."
+      ],
+      "fixes": [
+        "Corrigida a busca da data de abertura e contagem regressiva da Matrícula Online: o app agora ordena os calendários do mais recente/futuro para o mais antigo (ex.: 2027/1 primeiro), reconhece todas as variações do nome e funciona mesmo se a página de matrícula falhar.",
+        "Corrigido arredondamento na contagem de dias restantes da matrícula."
+      ]
+    },
     {
       "versionName": "4.7.0",
       "versionCode": 23,
