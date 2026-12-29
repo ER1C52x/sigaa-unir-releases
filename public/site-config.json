@@ -12,8 +12,8 @@
   "noticeBanner": {
     "enabled": true,
     "type": "info",
-    "title": "Novidade na v4.6.1",
-    "message": "Data da rematrícula com contagem regressiva corrigida, tema oficial do SIGAA aplicado automaticamente e modo offline ainda mais bonito."
+    "title": "Novidade na v4.7.0",
+    "message": "Agora o app avisa automaticamente quando sai uma versão nova (por notificação e no topo da tela inicial) e a aba de Matrícula Online está ainda mais limpa."
   },
   "features": [
     {
@@ -49,6 +49,19 @@
   ],
   "screenshots": [],
   "releases": [
+    {
+      "versionName": "4.7.0",
+      "versionCode": 23,
+      "date": "29/12/2026",
+      "highlights": [
+        "Verificador automático de atualizações: detecta novas versões via latest.json, envia notificação única e exibe aviso no topo da Tela Inicial.",
+        "Arquivos de instalação agora seguem o padrão sigaa-vX.Y.Z.apk (ex.: sigaa-v4.7.0.apk)."
+      ],
+      "fixes": [
+        "Corrigida a exibição da data de abertura e contagem regressiva quando o período aparece como 'Matrícula Online / Matrícula On-Line' no calendário da UNIR.",
+        "Removido completamente o aviso sobre período de trancamento na aba de Matrícula."
+      ]
+    },
     {
       "versionName": "4.6.1",
       "versionCode": 22,
