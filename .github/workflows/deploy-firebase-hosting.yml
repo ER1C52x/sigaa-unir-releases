@@ -1,4 +1,4 @@
-name: Deploy Firebase Hosting
+name: Deploy Firebase Hosting & Publish APK
 
 on:
   push:
@@ -6,12 +6,29 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Attach APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./public/latest.json').versionName")
+          TAG="v${VERSION}"
+          APK_PATH="releases/sigaa-v${VERSION}.apk"
+          if [ -f "$APK_PATH" ]; then
+            if ! gh release view "$TAG" >/dev/null 2>&1; then
+              gh release create "$TAG" --title "SIGAA UNIR App ${TAG}" --notes "Lançamento automático ${TAG}"
+            fi
+            gh release upload "$TAG" "$APK_PATH" --clobber
+          fi
 
       - name: Deploy to Firebase Hosting (live)
         uses: FirebaseExtended/action-hosting-deploy@v0
