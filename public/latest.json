@@ -1,17 +1,16 @@
 {
-  "versionCode": 24,
-  "versionName": "4.7.1",
+  "versionCode": 25,
+  "versionName": "4.8.0",
   "releaseDate": "2026-12-29",
   "minAndroid": "Android 8.0+ (API 26)",
   "apkSize": "3,2 MB",
-  "downloadUrl": "https://github.com/ER1C52x/sigaa-unir-releases/releases/download/v4.7.1/sigaa-v4.7.1.apk",
+  "downloadUrl": "https://github.com/ER1C52x/sigaa-unir-releases/releases/download/v4.8.0/sigaa-v4.8.0.apk",
   "pageUrl": "https://sigaa-8ee0a.web.app",
   "mandatory": false,
-  "title": "SIGAA UNIR App v4.7.1",
-  "summary": "Interface otimizada para modo paisagem e telas grandes, além de correção definitiva na data da Matrícula Online.",
+  "title": "SIGAA UNIR App v4.8.0",
+  "summary": "Correção definitiva da data de abertura da Matrícula Online (carregamento rápido e cache offline) + Aviso de Privacidade transparente.",
   "changelog": [
-    "Tela de Avaliação Institucional agora posiciona Rascunho e Finalizar no cabeçalho em modo paisagem/telas grandes, liberando muito mais área útil.",
-    "Barra lateral ocultada automaticamente em pesquisas e chat para aproveitamento total da tela, Portal com barra compacta em paisagem e Turmas/Notas em 2 colunas.",
-    "Correção definitiva na exibição da data de abertura e contagem regressiva da Matrícula Online (busca ordenada do calendário mais recente/futuro primeiro)."
+    "Novo Aviso de Privacidade na tela de Login e no Perfil com controle completo de estatísticas de uso e opção voluntária (opt-in) para compartilhar nome e curso.",
+    "Correção definitiva na exibição da data da Matrícula Online (ex.: 12/02/2027 a 19/02/2027) e contagem regressiva: eliminada condição de corrida no Portal, carregamento 6x mais rápido e suporte a cache offline."
   ]
 }

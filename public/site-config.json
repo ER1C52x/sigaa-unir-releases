@@ -12,8 +12,8 @@
   "noticeBanner": {
     "enabled": true,
     "type": "info",
-    "title": "Novidade na v4.7.1",
-    "message": "Muito mais aproveitamento de tela em modo paisagem e tablets (incluindo pesquisas institucionais) e correção definitiva na data da Matrícula Online."
+    "title": "Novidade na v4.8.0",
+    "message": "Correção definitiva da data e contagem regressiva da Matrícula Online (muito mais rápida e com cache offline) + Aviso de Privacidade transparente."
   },
   "features": [
     {
@@ -49,6 +49,19 @@
   ],
   "screenshots": [],
   "releases": [
+    {
+      "versionName": "4.8.0",
+      "versionCode": 25,
+      "date": "29/12/2026",
+      "highlights": [
+        "Novo Aviso de Privacidade acessível no rodapé da tela de Login e da aba Perfil, explicando com transparência como o app protege seus dados e permitindo controlar estatísticas anônimas e compartilhamento opcional (opt-in) de nome e curso.",
+        "Janela de Matrícula Online e contagem regressiva agora ficam salvas em cache offline para exibição instantânea."
+      ],
+      "fixes": [
+        "Corrigida a condição de corrida no Portal em que o pré-carregamento das Pesquisas Institucionais interrompia o spinner da aba Matrícula/Matriz antes da data da Matrícula Online carregar.",
+        "Busca das datas da Matrícula Online e Rematrícula priorizada logo no início (antes da Matriz e do Comprovante), reduzindo o tempo de carregamento e removendo entradas duplicadas de 'Ajustes das Matrículas/Turmas'."
+      ]
+    },
     {
       "versionName": "4.7.1",
       "versionCode": 24,

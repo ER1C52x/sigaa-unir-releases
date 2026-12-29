@@ -769,8 +769,8 @@
           <div class="safety-row">
             <span class="safety-ico">🔒</span>
             <div>
-              <strong>Nenhum dado compartilhado com terceiros</strong>
-              O aplicativo se comunica apenas com os servidores oficiais da UNIR (<code>sigaa.unir.br</code> e <code>ru.unir.br</code>).
+              <strong>Credenciais e dados acadêmicos nunca saem do aparelho</strong>
+              Sua senha, CPF, matrícula, notas, frequência, mensagens e arquivos trafegam exclusivamente entre seu celular e os servidores oficiais da UNIR (<code>sigaa.unir.br</code> e <code>ru.unir.br</code>).
             </div>
           </div>
           <div class="safety-row">
@@ -781,10 +781,10 @@
             </div>
           </div>
           <div class="safety-row">
-            <span class="safety-ico">✓</span>
+            <span class="safety-ico">📊</span>
             <div>
-              <strong>APK assinado e leve</strong>
-              Sempre assinado com a mesma chave de release para permitir atualizações por cima sem perder cache nem preferências.
+              <strong>Estatísticas transparentes e opcionais</strong>
+              O aplicativo pode enviar dados técnicos básicos de uso (versão do app, modelo do aparelho, Android e acessos) para acompanhamento e melhorias. Nome e curso só são compartilhados se você ativar manualmente no app.
             </div>
           </div>
         </div>
@@ -815,7 +815,40 @@
       <p class="disclaimer" id="footer-disclaimer"></p>
       <div class="footer-links" id="footer-links"></div>
     </div>
+    <div class="container" style="margin-top: 14px; display: flex; align-items: center; justify-content: flex-start;">
+      <button type="button" id="privacy-btn" class="btn-outline" style="font-size:0.84rem;padding:8px 16px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+        <span>🛡️</span>
+        <span>Aviso de Privacidade</span>
+      </button>
+    </div>
   </footer>
+
+  <!-- Privacy Notice Modal -->
+  <div id="privacy-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
+    <div class="modal-box" style="max-width:520px;text-align:left;max-height:86vh;overflow-y:auto;">
+      <h3 id="privacy-title" style="font-size:1.15rem;margin-bottom:4px;">🛡️ Aviso de Privacidade</h3>
+      <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:14px;">Transparência total sobre como o aplicativo SIGAA UNIR trata seus dados.</p>
+
+      <div style="display:grid;gap:12px;font-size:0.87rem;line-height:1.5;color:var(--text-secondary);">
+        <div style="background:var(--surface-elev);border:1px solid var(--divider);border-radius:14px;padding:12px 14px;">
+          <strong style="color:var(--text);display:block;margin-bottom:3px;">🔒 O que NUNCA é coletado</strong>
+          Senha, CPF, número de matrícula, notas, frequência, histórico, mensagens da Caixa Postal e arquivos baixados nunca são enviados a terceiros. Tudo isso fica restrito ao seu dispositivo (credenciais cifradas com Android Keystore AES-256-GCM) e aos servidores oficiais da UNIR (<code>sigaa.unir.br</code> e <code>ru.unir.br</code>).
+        </div>
+
+        <div style="background:var(--surface-elev);border:1px solid var(--divider);border-radius:14px;padding:12px 14px;">
+          <strong style="color:var(--text);display:block;margin-bottom:3px;">📊 Estatísticas básicas de uso — Para que são usadas</strong>
+          Para ajudar o desenvolvedor a acompanhar quantos alunos utilizam o app, planejar atualizações, identificar versões antigas e priorizar compatibilidade com aparelhos e versões do Android, o aplicativo pode enviar ao Firebase do projeto: um identificador aleatório da instalação, versão do app, modelo do aparelho, versão do Android e data/contagem de acessos.
+        </div>
+
+        <div style="background:var(--surface-elev);border:1px solid var(--divider);border-radius:14px;padding:12px 14px;">
+          <strong style="color:var(--text);display:block;margin-bottom:3px;">🪪 Identificação opcional (Nome e Curso)</strong>
+          Por padrão, <strong>nome e curso NÃO são enviados</strong>. Caso queira, você pode ativar manualmente o compartilhamento de nome e curso dentro do aplicativo. Você tem controle total para ativar ou desativar tanto as estatísticas quanto a identificação a qualquer momento em <em>Tela de Login → Aviso de Privacidade</em> ou <em>Perfil → Aviso de Privacidade</em>.
+        </div>
+      </div>
+
+      <button type="button" class="btn-outline" style="width:100%;margin-top:16px;" onclick="closePrivacyModal()">Fechar</button>
+    </div>
+  </div>
 
   <!-- QR Modal -->
   <div id="qr-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qr-title">
@@ -1066,6 +1099,9 @@
     function closeQrModal() {
       document.getElementById("qr-modal").classList.remove("open");
     }
+    function closePrivacyModal() {
+      document.getElementById("privacy-modal").classList.remove("open");
+    }
 
     document.getElementById("qr-btn").addEventListener("click", () => {
       const target = encodeURIComponent(window.__qrTargetUrl || window.location.href);
@@ -1074,6 +1110,12 @@
     });
     document.getElementById("qr-modal").addEventListener("click", (e) => {
       if (e.target.id === "qr-modal") closeQrModal();
+    });
+    document.getElementById("privacy-btn").addEventListener("click", () => {
+      document.getElementById("privacy-modal").classList.add("open");
+    });
+    document.getElementById("privacy-modal").addEventListener("click", (e) => {
+      if (e.target.id === "privacy-modal") closePrivacyModal();
     });
 
     async function boot() {

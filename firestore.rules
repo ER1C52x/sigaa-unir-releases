@@ -1,0 +1,167 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Firebase Project: sigaa-8ee0a (Cloud Firestore Standard mode)
+//
+// Collection: app_telemetry
+// Document ID: {installId} — UUID-like installation identifier matching ^[a-zA-Z0-9_-]{8,64}$
+// Access Pattern:
+//   - Android app (unauthenticated REST API): create/update its own telemetry document only,
+//     strictly constrained by schema, type, size, immutability, monotonicity, and privacy rules.
+//     Cannot read, list, or delete any documents.
+//   - Private Web Stats Panel (Firebase Auth Email/Password or Google sign-in):
+//     full read (get/list/query) and delete access for authenticated non-anonymous admins.
+//     NOTE: Accounts created manually in Firebase Console may have email_verified == false;
+//     ensure public self-registration is disabled in Firebase Auth, or further harden isAdmin()
+//     with custom claims / an explicit UID or email allowlist before broad production rollout.
+//
+// Fields (all 11 required on both create and update; no extraneous fields allowed):
+//   - installId:      string (required, immutable, must equal {installId} path param, ^[a-zA-Z0-9_-]{8,64}$)
+//   - appVersion:     string (required, length 1..24) - app semantic version name
+//   - versionCode:    int    (required, range 1..99999) - Android versionCode
+//   - deviceModel:    string (required, length 0..80) - device model label
+//   - androidVersion: string (required, length 0..32) - Android OS version string
+//   - loginCount:     int    (required, range 1..1000000, monotonic non-decreasing on update)
+//   - firstSeenAt:    string (required, immutable, length 10..40) - initial ISO-8601 timestamp/date string
+//   - lastSeenAt:     string (required, length 10..40) - latest ISO-8601 timestamp/date string
+//   - identityShared: bool   (required) - opt-in flag for sharing displayName and course
+//   - displayName:    string (required, length 0..120; MUST be '' when identityShared == false)
+//   - course:         string (required, length 0..120; MUST be '' when identityShared == false)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is authenticated via Firebase Auth
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated caller is a non-anonymous admin
+    // (Email/Password or Google sign-in; supports Console-created accounts with email_verified == false)
+    function isAdmin() {
+      return isAuthenticated() &&
+             'firebase' in request.auth.token &&
+             'sign_in_provider' in request.auth.token.firebase &&
+             (request.auth.token.firebase.sign_in_provider == 'password' ||
+              request.auth.token.firebase.sign_in_provider == 'google.com');
+    }
+
+    // Validate that the resulting document contains only the allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate that the resulting document contains all required fields
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate string type and inclusive length bounds
+    function isValidString(val, minLen, maxLen) {
+      return val is string &&
+             val.size() >= minLen &&
+             val.size() <= maxLen;
+    }
+
+    // Validate integer type and inclusive numeric bounds
+    function isValidInt(val, minVal, maxVal) {
+      return val is int &&
+             val >= minVal &&
+             val <= maxVal;
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate installId path parameter format (UUID-like safe token)
+    function isValidInstallId(installId) {
+      return installId is string &&
+             installId.matches('^[a-zA-Z0-9_-]{8,64}$');
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Enforce opt-in privacy invariant: when identityShared is false,
+    // both displayName and course must be empty strings.
+    function isValidTelemetryPrivacy(data) {
+      return data.identityShared is bool &&
+             (data.identityShared == true ||
+              (data.displayName == '' && data.course == ''));
+    }
+
+    // Validate full schema, types, bounds, path binding, and privacy rules
+    // Called on BOTH create and update to prevent update-bypass vulnerabilities.
+    function isValidTelemetry(data, installId) {
+      let telemetryFields = [
+        'installId',
+        'appVersion',
+        'versionCode',
+        'deviceModel',
+        'androidVersion',
+        'loginCount',
+        'firstSeenAt',
+        'lastSeenAt',
+        'identityShared',
+        'displayName',
+        'course'
+      ];
+
+      return isValidInstallId(installId) &&
+             hasOnlyAllowedFields(data, telemetryFields) &&
+             hasRequiredFields(data, telemetryFields) &&
+             data.installId is string &&
+             data.installId == installId &&
+             isValidString(data.appVersion, 1, 24) &&
+             isValidInt(data.versionCode, 1, 99999) &&
+             isValidString(data.deviceModel, 0, 80) &&
+             isValidString(data.androidVersion, 0, 32) &&
+             isValidInt(data.loginCount, 1, 1000000) &&
+             isValidString(data.firstSeenAt, 10, 40) &&
+             isValidString(data.lastSeenAt, 10, 40) &&
+             isValidString(data.displayName, 0, 120) &&
+             isValidString(data.course, 0, 120) &&
+             isValidTelemetryPrivacy(data);
+    }
+
+    // Validate update-specific invariants (immutability and monotonic loginCount)
+    function isValidTelemetryUpdate(installId) {
+      return isValidTelemetry(request.resource.data, installId) &&
+             areImmutableFieldsUnchanged(['installId', 'firstSeenAt']) &&
+             request.resource.data.firstSeenAt == resource.data.firstSeenAt &&
+             resource.data.loginCount is int &&
+             request.resource.data.loginCount >= resource.data.loginCount;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /app_telemetry/{installId} {
+      // Only authenticated non-anonymous admins (Stats Panel) may read or delete telemetry
+      allow read, delete: if isAdmin();
+
+      // Android app may create or update its own telemetry document via REST API
+      // only when all schema, type, size, immutability, monotonicity, and privacy checks pass
+      allow create: if isValidTelemetry(request.resource.data, installId);
+      allow update: if isValidTelemetryUpdate(installId);
+    }
+
+    // Default deny all other collections, subcollections, and paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
