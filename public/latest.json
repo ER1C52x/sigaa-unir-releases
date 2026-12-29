@@ -1,16 +1,15 @@
 {
-  "versionCode": 25,
-  "versionName": "4.8.0",
+  "versionCode": 26,
+  "versionName": "4.8.1",
   "releaseDate": "2026-12-29",
   "minAndroid": "Android 8.0+ (API 26)",
   "apkSize": "3,2 MB",
-  "downloadUrl": "https://github.com/ER1C52x/sigaa-unir-releases/releases/download/v4.8.0/sigaa-v4.8.0.apk",
+  "downloadUrl": "https://github.com/ER1C52x/sigaa-unir-releases/releases/download/v4.8.1/sigaa-v4.8.1.apk",
   "pageUrl": "https://sigaa-8ee0a.web.app",
   "mandatory": false,
-  "title": "SIGAA UNIR App v4.8.0",
-  "summary": "Correção definitiva da data de abertura da Matrícula Online (carregamento rápido e cache offline) + Aviso de Privacidade transparente.",
+  "title": "SIGAA UNIR App v4.8.1",
+  "summary": "Aviso de privacidade transparente direto na tela de Login com preferências configuráveis antes mesmo de entrar.",
   "changelog": [
-    "Novo Aviso de Privacidade na tela de Login e no Perfil com controle completo de estatísticas de uso e opção voluntária (opt-in) para compartilhar nome e curso.",
-    "Correção definitiva na exibição da data da Matrícula Online (ex.: 12/02/2027 a 19/02/2027) e contagem regressiva: eliminada condição de corrida no Portal, carregamento 6x mais rápido e suporte a cache offline."
+    "Aviso claro de privacidade direto na tela de Login com opção de estatísticas e identificação ativada por padrão ao continuar (desativável a qualquer momento em Login ou Perfil → Aviso de Privacidade)."
   ]
 }

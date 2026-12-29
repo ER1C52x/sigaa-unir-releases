@@ -12,8 +12,8 @@
   "noticeBanner": {
     "enabled": true,
     "type": "info",
-    "title": "Novidade na v4.8.0",
-    "message": "Correção definitiva da data e contagem regressiva da Matrícula Online (muito mais rápida e com cache offline) + Aviso de Privacidade transparente."
+    "title": "Novidade na v4.8.1",
+    "message": "Correção definitiva da data da Matrícula Online (rápida e com cache offline) + Aviso de Privacidade transparente direto na tela de Login e no Perfil."
   },
   "features": [
     {
@@ -49,6 +49,17 @@
   ],
   "screenshots": [],
   "releases": [
+    {
+      "versionName": "4.8.1",
+      "versionCode": 26,
+      "date": "29/12/2026",
+      "highlights": [
+        "Aviso transparente de privacidade direto na tela de Login informando os dados de uso registrados ao continuar, com botão rápido para gerenciar preferências antes mesmo de entrar."
+      ],
+      "fixes": [
+        "Ajustado o comportamento padrão de identificação nas estatísticas de uso (ativado ao continuar, mantendo controle imediato de desativação e limpeza em Login ou Perfil → Aviso de Privacidade)."
+      ]
+    },
     {
       "versionName": "4.8.0",
       "versionCode": 25,

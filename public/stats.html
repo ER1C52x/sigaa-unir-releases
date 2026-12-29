@@ -217,6 +217,17 @@
     <!-- DASHBOARD SECTION -->
     <section id="dashboard-section" class="hidden">
       <div id="dash-alert" class="alert info hidden"></div>
+      <div id="rules-help-banner" class="card hidden" style="margin-bottom:16px;border-color:#bfd6fb;background:#f4f8ff;">
+        <h2 style="margin-bottom:6px;">Como resolver "Missing or insufficient permissions" (1 minuto)</h2>
+        <p class="muted" style="margin-bottom:10px;">
+          Se você chegou até aqui, <strong>sua Web API Key, seu e-mail e sua senha estão 100% certos!</strong> O bloqueio acontece porque o Firestore ainda está com a regra padrão bloqueando tudo (<code>allow read, write: if false;</code>).
+        </p>
+        <ol style="margin-left:18px;font-size:0.84rem;color:var(--text);display:grid;gap:6px;margin-bottom:12px;">
+          <li>Abra o arquivo <a href="https://raw.githubusercontent.com/ER1C52x/sigaa-unir-releases/main/firestore.rules" target="_blank" rel="noopener"><strong>firestore.rules no GitHub</strong></a> e copie todo o conteúdo (Ctrl+A, Ctrl+C).</li>
+          <li>Abra a aba <a href="https://console.firebase.google.com/project/sigaa-8ee0a/firestore/databases/-default-/rules" target="_blank" rel="noopener"><strong>Regras do Firestore (sigaa-8ee0a)</strong></a> no Firebase Console.</li>
+          <li>Apague as regras antigas, cole o conteúdo copiado, clique em <strong>Publicar</strong> e depois clique em <strong>↻ Atualizar</strong> aqui no topo!</li>
+        </ol>
+      </div>
 
       <div class="kpi-grid">
         <div class="card kpi">
@@ -344,6 +355,16 @@
       el.className = isError ? "alert" : "alert info";
     }
 
+    function showRulesHelpBanner() {
+      const el = document.getElementById("rules-help-banner");
+      if (el) el.classList.remove("hidden");
+    }
+
+    function hideRulesHelpBanner() {
+      const el = document.getElementById("rules-help-banner");
+      if (el) el.classList.add("hidden");
+    }
+
     async function refreshIdTokenIfNeeded() {
       if (!authSession) return false;
       if (Date.now() < (authSession.expiresAt - 60_000)) return true;
@@ -421,6 +442,7 @@
     }
 
     async function loadTelemetry() {
+      hideRulesHelpBanner();
       showDashAlert("Carregando estatísticas do Firestore...");
       try {
         const ok = await refreshIdTokenIfNeeded();
@@ -439,6 +461,10 @@
             const msg = data?.error?.message || `HTTP ${res.status}`;
             if (res.status === 404) {
               throw new Error("Banco Cloud Firestore ainda não foi criado no projeto sigaa-8ee0a. Crie em Firebase Console → Firestore Database.");
+            }
+            if (res.status === 403 || msg.includes("insufficient permissions")) {
+              showRulesHelpBanner();
+              throw new Error("Seu login e sua Web API Key funcionaram! Falta apenas colar e publicar as regras (firestore.rules) na aba Regras do Firestore Database.");
             }
             throw new Error(`Erro ao ler Firestore: ${msg}`);
           }
