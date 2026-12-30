@@ -85,7 +85,7 @@ enum class PortalHubModule(
     val subtitle: String,
     val icon: ImageVector,
 ) {
-    CAIXA_POSTAL("Caixa Postal", "Conversas em chat e anexos", Icons.AutoMirrored.Rounded.Chat),
+    CAIXA_POSTAL("Caixa Postal", "Entrada, saída, lixeira e anexos", Icons.Rounded.Mail),
     MATRICULA_MATRIZ("Matrícula & Matriz", "Rematrícula online e currículo", Icons.Rounded.HowToReg),
     AVALIACAO_INST("Avaliação Institucional", "Pesquisas obrigatórias p/ rematrícula", Icons.AutoMirrored.Rounded.FactCheck),
     BIBLIOTECA("Biblioteca", "Acervo, empréstimos e Bib. Digital", Icons.AutoMirrored.Rounded.MenuBook),
@@ -108,14 +108,14 @@ fun PortalModulesScreen(
     state: MainUiState,
     sessionCookieHeader: String = "",
     onLoadMailboxPage: (MailboxFolder, Int) -> Unit,
-    onOpenChatThread: (threadKey: String, peerLogin: String, peerDisplayName: String, messages: List<MailboxMessageSummary>) -> Unit,
-    onDismissChatThread: () -> Unit,
-    onSendChatMessage: (peerLogin: String, subject: String, body: String, attachmentUri: Uri?) -> Unit,
-    onSendMail: (recipient: String, subject: String, body: String) -> Unit,
+    onOpenMail: (MailboxMessageSummary) -> Unit,
+    onDismissMail: () -> Unit,
+    onSendMail: (recipient: String, subject: String, body: String, attachmentUri: Uri?) -> Unit,
     onMarkAllMailRead: () -> Unit,
     onDeleteMail: (MailboxMessageSummary) -> Unit,
-    onDeleteConversation: (MailboxChatThread) -> Unit,
+    onDeleteMailSelection: (List<MailboxMessageSummary>) -> Unit,
     onEmptyTrash: () -> Unit,
+    onPreviewMailAttachment: (MailboxMessageSummary) -> Unit,
     onDownloadMailAttachment: (MailboxMessageSummary) -> Unit,
     onLoadInstitutionalEvaluations: () -> Unit,
     onPreloadInstitutionalEvaluations: () -> Unit = {},
@@ -238,27 +238,6 @@ fun PortalModulesScreen(
                 onSubmit = { selects, multis, comments, finalize ->
                     onSubmitEvaluationForm(openedEval.item, selects, multis, comments, finalize)
                 },
-            )
-        }
-        return
-    }
-
-    val openedChat = portal.openedChatThread
-    if (activeModule == PortalHubModule.CAIXA_POSTAL && openedChat != null) {
-        PredictiveBackContainer(
-            enabled = true,
-            onBack = onDismissChatThread,
-        ) {
-            MailboxChatScreen(
-                thread = openedChat,
-                isTrashFolder = portal.mailboxFolder == MailboxFolder.TRASH,
-                isActionBusy = portal.isActionBusy,
-                busyFileKeys = state.busyFileKeys,
-                onBack = onDismissChatThread,
-                onSend = { subj, body, attUri -> onSendChatMessage(openedChat.peerLogin, subj, body, attUri) },
-                onDownloadAttachment = onDownloadMailAttachment,
-                onDeleteMessage = onDeleteMail,
-                onDeleteConversation = { onDeleteConversation(openedChat) },
             )
         }
         return
@@ -393,7 +372,7 @@ fun PortalModulesScreen(
                     PortalHubModule.CAIXA_POSTAL -> ExtendedFloatingActionButton(
                         onClick = { composePreset = ComposeMailPreset() },
                         icon = { Icon(Icons.Rounded.Edit, null) },
-                        text = { Text("Nova Conversa") },
+                        text = { Text("Nova Mensagem") },
                         shape = RoundedCornerShape(20.dp),
                     )
                     PortalHubModule.ATIVIDADES_COMPLEMENTARES -> ExtendedFloatingActionButton(
@@ -425,14 +404,14 @@ fun PortalModulesScreen(
             ) { module ->
                 if (module == null) {
                     PortalHubGrid(
-                        unreadMailboxCount = portal.mailbox.count { it.isUnread && !isInstitutionalMailboxMessage(it) },
+                        unreadMailboxCount = portal.mailbox.count { it.isUnread },
                         enrollmentOpen = portal.enrollmentOnline?.isOpen == true,
                         pendingEvaluationsCount = portal.evaluationHub?.pending?.size ?: 0,
                         onSelectModule = { activeModule = it },
                     )
                 } else if (
                     (module == PortalHubModule.MATRICULA_MATRIZ && portal.isLoadingEnrollment && portal.enrollmentOnline == null) ||
-                    (module != PortalHubModule.MATRICULA_MATRIZ && portal.isLoading && module != PortalHubModule.BUSCA_COMPONENTES && module != PortalHubModule.RU_UNIR)
+                    (module != PortalHubModule.MATRICULA_MATRIZ && portal.isLoading && module != PortalHubModule.BUSCA_COMPONENTES && module != PortalHubModule.RU_UNIR && module != PortalHubModule.CAIXA_POSTAL)
                 ) {
                     PortalSectionSkeletonPlaceholder()
                 } else {
@@ -466,18 +445,18 @@ fun PortalModulesScreen(
                         )
                         PortalHubModule.CAIXA_POSTAL -> MailboxModuleView(
                             messages = portal.mailbox,
-                            sentMessages = portal.mailboxSent,
                             folder = portal.mailboxFolder,
                             currentPage = portal.mailboxPage,
                             totalPages = portal.mailboxTotalPages,
+                            isLoading = portal.isLoading,
                             isActionBusy = portal.isActionBusy,
                             onChangeFolder = { onLoadMailboxPage(it, 0) },
                             onChangePage = { onLoadMailboxPage(portal.mailboxFolder, it) },
+                            onOpenMessage = onOpenMail,
                             onMarkAllRead = onMarkAllMailRead,
+                            onDeleteSelected = onDeleteMailSelection,
                             onEmptyTrash = onEmptyTrash,
-                            onDeleteMessageQuick = onDeleteMail,
                             onRefresh = { onLoadMailboxPage(portal.mailboxFolder, portal.mailboxPage) },
-                            onOpenConversation = onOpenChatThread,
                         )
                         PortalHubModule.MATRICULA_MATRIZ -> EnrollmentAndMatrixModuleView(
                             onlineState = portal.enrollmentOnline,
@@ -620,15 +599,34 @@ fun PortalModulesScreen(
         }
     }
 
+    portal.openedMailSummary?.let { mailSummary ->
+        MailboxMessageDetailSheet(
+            summary = mailSummary,
+            detail = portal.openedMail,
+            folder = portal.mailboxFolder,
+            isLoading = portal.isLoading,
+            isActionBusy = portal.isActionBusy,
+            busyFileKeys = state.busyFileKeys,
+            onReply = { recipientLogin, replySubject ->
+                onDismissMail()
+                composePreset = ComposeMailPreset(recipient = recipientLogin, subject = replySubject)
+            },
+            onDelete = onDeleteMail,
+            onPreviewAttachment = onPreviewMailAttachment,
+            onDownloadAttachment = onDownloadMailAttachment,
+            onDismiss = onDismissMail,
+        )
+    }
+
     composePreset?.let { preset ->
         ComposeMailboxSheet(
             initialRecipient = preset.recipient,
             initialSubject = preset.subject,
-            initialBody = preset.body,
             isSending = portal.isActionBusy,
+            onPreviewLocalFile = onPreviewLocalFile,
             onDismiss = { composePreset = null },
-            onSend = { to, subj, body ->
-                onSendMail(to, subj, body)
+            onSend = { to, subj, body, attUri ->
+                onSendMail(to, subj, body, attUri)
                 composePreset = null
             },
         )

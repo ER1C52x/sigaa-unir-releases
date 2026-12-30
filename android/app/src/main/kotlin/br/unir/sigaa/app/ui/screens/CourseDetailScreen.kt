@@ -777,8 +777,10 @@ fun CourseDetailScreen(
     directMessageRecipient?.let { recipient ->
         ComposeMailboxSheet(
             initialRecipient = recipient,
+            isSending = false,
+            onPreviewLocalFile = onPreviewLocalFile,
             onDismiss = { directMessageRecipient = null },
-            onSend = { to, subj, body ->
+            onSend = { to, subj, body, _ ->
                 onSendDirectMessage(to, subj, body)
                 directMessageRecipient = null
             },

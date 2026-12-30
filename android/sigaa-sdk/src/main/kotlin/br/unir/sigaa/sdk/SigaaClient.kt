@@ -2347,9 +2347,12 @@ class SigaaClient(
 
     private suspend fun openMailboxFolderDoc(folder: MailboxFolder, page: Int = 0): Document {
         var doc = getHtmlDocument("/sigaa/abrirCaixaPostal.jsf?sistema=2")
+        if (doc.selectFirst("form#form, table.rich-table") == null) {
+            doc = getHtmlDocument("/cxpostal/caixa_postal.jsf")
+        }
         lastSessionActivityMillis = System.currentTimeMillis()
         val form = doc.selectFirst("form#form") ?: doc.selectFirst("form")
-        if (form != null && folder != MailboxFolder.INBOX) {
+        if (form != null) {
             val targetId = when (folder) {
                 MailboxFolder.SENT -> "form:cxSaida"
                 MailboxFolder.TRASH -> "form:cmdLixeira"
@@ -2371,6 +2374,23 @@ class SigaaClient(
             if (call != null) {
                 val fForm = doc.selectFirst("form#${call.formId}") ?: form
                 doc = postFormDocument(fForm.attr("action"), JsfFormHelper.buildFullFormPayload(fForm, call.params))
+            } else {
+                val submitBtn = form.select("input[type=submit], button").firstOrNull { btn ->
+                    val id = btn.attr("id")
+                    val name = btn.attr("name")
+                    val v = (btn.attr("value") + " " + btn.text()).lowercase()
+                    id == targetId || name == targetId || when (folder) {
+                        MailboxFolder.SENT -> "saída" in v || "saida" in v
+                        MailboxFolder.TRASH -> "lixeira" in v
+                        MailboxFolder.INBOX -> "entrada" in v
+                    }
+                }
+                if (submitBtn != null && submitBtn.attr("name").isNotBlank()) {
+                    doc = postFormDocument(
+                        form.attr("action"),
+                        JsfFormHelper.buildFullFormPayload(form, mapOf(submitBtn.attr("name") to submitBtn.attr("value"))),
+                    )
+                }
             }
         }
         if (page > 0) {

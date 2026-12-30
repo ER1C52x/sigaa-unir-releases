@@ -12,8 +12,8 @@
   "noticeBanner": {
     "enabled": true,
     "type": "info",
-    "title": "Nova versão v4.11.1 disponível",
-    "message": "Atividades Complementares completas, busca no acervo da Biblioteca por campus, links clicáveis, pré-visualização de arquivos, carregamento mais rápido e correções importantes."
+    "title": "Nova versão v4.12.1 disponível",
+    "message": "Filtro inteligente de turmas futuras/férias, Caixa Postal reescrita no padrão oficial do SIGAA e tela de Matrícula limpa com alertas de 1 dia e 1 hora antes."
   },
   "features": [
     {
@@ -33,13 +33,13 @@
     },
     {
       "icon": "chat",
-      "title": "Caixa Postal em Chat",
-      "description": "Conversas organizadas em formato de chat com filtro inteligente que separa mensagens pessoais das da coordenação."
+      "title": "Caixa Postal Completa",
+      "description": "Caixa de entrada, saída e lixeira na estrutura oficial do SIGAA, com busca, seleção múltipla, paginação e anexos."
     },
     {
       "icon": "calendar",
       "title": "Rematrícula & Avaliações",
-      "description": "Acompanhe quando a rematrícula abre, responda pesquisas institucionais nativamente e consulte sua matriz curricular."
+      "description": "Acompanhe quando a matrícula online abre com alertas de 1 dia e 1 hora antes, responda pesquisas e consulte sua matriz."
     },
     {
       "icon": "palette",
@@ -49,6 +49,25 @@
   ],
   "screenshots": [],
   "releases": [
+    {
+      "versionName": "4.12.1",
+      "versionCode": 32,
+      "date": "30/12/2026",
+      "highlights": [
+        "Filtro automático por datas letivas das turmas: disciplinas futuras ou de férias cujas aulas ainda não começaram não aparecem mais na Tela Inicial, Aula Agora, Horários, Widget nem disparam notificações de aula — ficando acessíveis no botão discreto 'Turmas futuras / Férias'.",
+        "Decodificação de horário por período vigente: em turmas com múltiplas semanas e horários diferentes, o app exibe apenas os horários válidos para a data atual.",
+        "Caixa Postal reescrita do zero na estrutura oficial do SIGAA: pastas Entrada, Saída e Lixeira, busca em tempo real, seleção múltipla (Todos e Remover seleção), paginação real, leitura limpa com links clicáveis, visualização/download de anexos e resposta rápida.",
+        "Tela de Matrícula & Matriz simplificada e mais limpa: abas curtas (Matrícula, Matriz e Comprovante), cartão único com contagem regressiva da Matrícula Online e janelas secundárias integradas.",
+        "Notificações programadas para Matrícula Online: o app agora agenda avisos automáticos 1 dia antes e 1 hora antes da abertura da janela oficial.",
+        "Aviso de segurança ao abrir a Matrícula Online: exibe alerta explicando que a matrícula pelo app é experimental, com botão principal para abrir o SIGAA Web no navegador externo e trava de 6 segundos antes de liberar a continuação pelo app."
+      ],
+      "fixes": [
+        "Caixa Postal vazia ao reabrir ou trocar de pasta: corrigido o problema em que alternar entre Entrada, Saída e Lixeira ou reabrir a Caixa Postal deixava a sessão presa na pasta anterior.",
+        "Corpo da mensagem na Caixa Postal: removida a barra de botões do SIGAA ('Responder Encaminhar Imprimir Remover') que aparecia colada no início do texto das mensagens.",
+        "Silenciamento de notificações da Caixa Postal: mensagens não disparam mais notificações push no sistema, mantendo apenas o destaque e o contador no botão do Portal.",
+        "Notificações de aulas em férias: removido o fallback antigo que disparava lembretes de aulas de semestres passados quando não havia turmas em andamento."
+      ]
+    },
     {
       "versionName": "4.11.1",
       "versionCode": 30,

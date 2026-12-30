@@ -16,16 +16,48 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Attach APK to GitHub Release
+      - name: Publish GitHub Release with Changelog & APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(node -p "require('./public/latest.json').versionName")
           TAG="v${VERSION}"
           APK_PATH="releases/sigaa-v${VERSION}.apk"
+
+          node -e '
+            const fs = require("fs");
+            const latest = JSON.parse(fs.readFileSync("./public/latest.json", "utf8"));
+            const config = JSON.parse(fs.readFileSync("./public/site-config.json", "utf8"));
+            const rel = (config.releases || []).find(r => r.versionName === latest.versionName);
+            const lines = [];
+            if (latest.summary) {
+              lines.push(latest.summary, "");
+            }
+            if (rel && Array.isArray(rel.highlights) && rel.highlights.length > 0) {
+              lines.push("## Novidades");
+              for (const h of rel.highlights) lines.push("- " + h);
+              lines.push("");
+            }
+            if (rel && Array.isArray(rel.fixes) && rel.fixes.length > 0) {
+              lines.push("## Correções de Bugs");
+              for (const f of rel.fixes) lines.push("- " + f);
+              lines.push("");
+            }
+            if (lines.length === 0 && Array.isArray(latest.changelog)) {
+              lines.push("## Alterações");
+              for (const c of latest.changelog) lines.push("- " + c);
+              lines.push("");
+            }
+            lines.push("---");
+            lines.push("Página de download: https://sigaa-8ee0a.web.app");
+            fs.writeFileSync("/tmp/release-notes.md", lines.join("\n"));
+          '
+
           if [ -f "$APK_PATH" ]; then
-            if ! gh release view "$TAG" >/dev/null 2>&1; then
-              gh release create "$TAG" --title "SIGAA UNIR App ${TAG}" --notes "Lançamento automático ${TAG}"
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release edit "$TAG" --title "SIGAA UNIR App ${TAG}" --notes-file /tmp/release-notes.md
+            else
+              gh release create "$TAG" --title "SIGAA UNIR App ${TAG}" --notes-file /tmp/release-notes.md
             fi
             gh release upload "$TAG" "$APK_PATH" --clobber
           fi

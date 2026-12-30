@@ -2,12 +2,11 @@ package br.unir.sigaa.app
 
 import br.unir.sigaa.app.data.AbsenceRiskLevel
 import br.unir.sigaa.app.data.AcademicCalculators
-import br.unir.sigaa.app.ui.screens.buildConversationGroups
-import br.unir.sigaa.app.ui.screens.isInstitutionalMailboxMessage
-import br.unir.sigaa.sdk.MailboxFolder
-import br.unir.sigaa.sdk.MailboxMessageSummary
+import br.unir.sigaa.sdk.CourseSummary
+import br.unir.sigaa.sdk.SigaaScheduleDecoder
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.LocalDate
 
 class AcademicCalculatorsTest {
 
@@ -48,117 +47,33 @@ class AcademicCalculatorsTest {
     }
 
     @Test
-    fun mailboxFilter_hidesUnirCoordinationNoticesAndKeepsFriendWithCpfLogin() {
-        val coordNotice = MailboxMessageSummary(
-            id = "1",
-            subject = "Mensagem enviada pela Coordenação do curso AGRONOMIA...",
-            sender = "04784635610 / DAARM (11.41.01.10)",
-            date = "10/02/2026",
-            isUnread = true,
+    fun scheduleDateBounds_hidesUpcomingVacationCoursesAndDecodesActiveSegmentOnly() {
+        val vacationCourse = CourseSummary(
+            code = "DAM00276",
+            name = "FORRAGICULTURA",
+            period = "2026.4",
+            schedule = "234567M12345 234567T12345 (01/02/2027 - 06/02/2027), 23M12345 2T12 (08/02/2027 - 09/02/2027)",
+            frontEndIdTurma = "id_vac",
+            isCurrent = true,
         )
-        val cppibic = MailboxMessageSummary(
-            id = "2",
-            subject = "Comunicado sobre o IV Conecta",
-            sender = "96263180234 / CPPIBIC (11.27.04.05)",
-            date = "11/02/2026",
-            isUnread = false,
-        )
-        val friendWithCpfAndDept = MailboxMessageSummary(
-            id = "3",
-            subject = "Oi, você tem o resumo da prova?",
-            sender = "09876543210 / DAARM (11.41.01.10)",
-            senderLogin = "09876543210",
-            senderDisplayName = "Lucas Pereira",
-            date = "12/02/2026",
-            isUnread = true,
-        )
+        val dec30 = LocalDate.of(2026, 12, 30)
+        val feb02 = LocalDate.of(2027, 2, 2)
+        val feb08 = LocalDate.of(2027, 2, 8)
+        val feb15 = LocalDate.of(2027, 2, 15)
 
-        assertTrue(isInstitutionalMailboxMessage(coordNotice))
-        assertTrue(isInstitutionalMailboxMessage(cppibic))
-        assertFalse(isInstitutionalMailboxMessage(friendWithCpfAndDept))
-    }
+        assertTrue(SigaaScheduleDecoder.isCourseUpcoming(vacationCourse, dec30))
+        assertFalse(SigaaScheduleDecoder.isCourseOngoingNow(vacationCourse, dec30))
+        assertTrue(SigaaScheduleDecoder.decodeCourseOnDate(vacationCourse, dec30).isEmpty())
 
-    @Test
-    fun mailboxConversationGrouping_isolatesDifferentPeersAndInstitutionalNotices() {
-        val friendAIn = MailboxMessageSummary(
-            id = "101",
-            subject = "Oi!",
-            sender = "11122233344",
-            senderLogin = "11122233344",
-            senderDisplayName = "Lucas Pereira",
-            date = "01/03/2026",
-            isUnread = false,
-        )
-        val friendAOut = MailboxMessageSummary(
-            id = "102",
-            subject = "Re: Oi!",
-            sender = "11122233344",
-            senderLogin = "11122233344",
-            senderDisplayName = "Lucas Pereira",
-            date = "01/03/2026",
-            isUnread = false,
-            isSentByMe = true,
-        )
-        val friendBIn = MailboxMessageSummary(
-            id = "103",
-            subject = "Trabalho em grupo",
-            sender = "99988877766",
-            senderLogin = "99988877766",
-            senderDisplayName = "Ana Souza",
-            date = "02/03/2026",
-            isUnread = true,
-        )
-        val blankSender1 = MailboxMessageSummary(
-            id = "104",
-            subject = "Aviso sem login 1",
-            sender = "",
-            date = "03/03/2026",
-            isUnread = false,
-        )
-        val blankSender2 = MailboxMessageSummary(
-            id = "105",
-            subject = "Aviso sem login 2",
-            sender = "",
-            date = "04/03/2026",
-            isUnread = false,
-        )
+        assertFalse(SigaaScheduleDecoder.isCourseUpcoming(vacationCourse, feb02))
+        assertTrue(SigaaScheduleDecoder.isCourseOngoingNow(vacationCourse, feb02))
+        assertEquals(12, SigaaScheduleDecoder.decodeCourseOnDate(vacationCourse, feb02).size)
 
-        val personalGroups = buildConversationGroups(
-            displayed = listOf(friendAIn, friendBIn, blankSender1, blankSender2),
-            sentMessages = listOf(friendAOut),
-            folder = MailboxFolder.INBOX,
-            hideInstitutional = true,
-        )
-        // Friend A (in+out) = 1 group, Friend B = 1 group, blankSender1 = 1 group, blankSender2 = 1 group => 4 distinct threads!
-        assertEquals(4, personalGroups.size)
-        val lucasThread = personalGroups.first { it.peerLogin == "11122233344" }
-        assertEquals(2, lucasThread.messages.size)
-        assertTrue(lucasThread.messages.all { it.id in setOf("101", "102") })
+        assertTrue(SigaaScheduleDecoder.isCourseOngoingNow(vacationCourse, feb08))
+        assertEquals(3, SigaaScheduleDecoder.decodeCourseOnDate(vacationCourse, feb08).size)
 
-        // Institutional circulars from the same coordinator stay isolated (never merged into 1 chat)
-        val inst1 = MailboxMessageSummary(
-            id = "201",
-            subject = "Mensagem enviada pela Coordenação: Matrícula",
-            sender = "04784635610 / DAARM (11.41.01.10)",
-            senderLogin = "04784635610",
-            date = "01/03/2026",
-            isUnread = false,
-        )
-        val inst2 = MailboxMessageSummary(
-            id = "202",
-            subject = "Mensagem enviada pela Coordenação: TCC",
-            sender = "04784635610 / DAARM (11.41.01.10)",
-            senderLogin = "04784635610",
-            date = "02/03/2026",
-            isUnread = false,
-        )
-        val instGroups = buildConversationGroups(
-            displayed = listOf(inst1, inst2),
-            sentMessages = emptyList(),
-            folder = MailboxFolder.INBOX,
-            hideInstitutional = false,
-        )
-        assertEquals(2, instGroups.size)
+        assertTrue(SigaaScheduleDecoder.hasCourseEnded(vacationCourse.schedule, feb15))
+        assertFalse(SigaaScheduleDecoder.isCourseOngoingNow(vacationCourse, feb15))
     }
 
     @Test

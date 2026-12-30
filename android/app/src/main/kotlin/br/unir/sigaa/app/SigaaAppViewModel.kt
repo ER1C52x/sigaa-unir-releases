@@ -778,7 +778,9 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
      * - Aplica cooldown de 10 minutos quando chamado automaticamente (`force = false`).
      */
     fun syncCurrentCoursesFeed(coursesOverride: List<CourseSummary>? = null, force: Boolean = true) {
-        val currentCourses = (coursesOverride ?: _uiState.value.courses).filter { it.isCurrent }.take(6)
+        val currentCourses = (coursesOverride ?: _uiState.value.courses)
+            .filter { br.unir.sigaa.sdk.SigaaScheduleDecoder.isCourseOngoingNow(it) }
+            .take(6)
         if (currentCourses.isEmpty() || _uiState.value.isOfflineMode) return
         val now = System.currentTimeMillis()
         if (!force && lastFeedSyncMillis > 0L && (now - lastFeedSyncMillis) < 10L * 60_000L && _uiState.value.sigaaActivitiesFeed.isNotEmpty()) {
@@ -1359,13 +1361,54 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun openMailboxMessage(summary: MailboxMessageSummary) {
+        val currentFolder = _uiState.value.portalServices.mailboxFolder
+        val currentPage = _uiState.value.portalServices.mailboxPage
         viewModelScope.launch {
-            updatePortal { it.copy(isLoading = true, openedMailSummary = summary) }
+            updatePortal {
+                it.copy(
+                    isLoading = true,
+                    openedMail = null,
+                    openedMailSummary = summary,
+                )
+            }
             try {
-                val detail = sdk.readMailboxMessage(summary)
-                updatePortal { it.copy(isLoading = false, openedMail = detail, openedMailSummary = summary) }
+                val detail = withUserPriority {
+                    sdk.readMailboxMessageFromFolder(summary, currentFolder, currentPage)
+                }
+                val resolvedSender = detail.sender.takeIf { it.isNotBlank() && it != summary.sender }
+                if (resolvedSender != null && summary.senderLogin.isNotBlank()) {
+                    knownUserNames[summary.senderLogin] = resolvedSender
+                }
+                updatePortal { p ->
+                    val updatedList = p.mailbox.map { msg ->
+                        if (msg.id == summary.id) {
+                            msg.copy(
+                                isUnread = false,
+                                senderDisplayName = resolvedSender ?: msg.senderDisplayName,
+                            )
+                        } else {
+                            msg
+                        }
+                    }
+                    p.copy(
+                        isLoading = false,
+                        mailbox = updatedList,
+                        openedMail = detail,
+                        openedMailSummary = summary.copy(
+                            isUnread = false,
+                            senderDisplayName = resolvedSender ?: summary.senderDisplayName,
+                        ),
+                    )
+                }
             } catch (e: Exception) {
-                updatePortal { it.copy(isLoading = false, error = e.message) }
+                updatePortal {
+                    it.copy(
+                        isLoading = false,
+                        openedMailSummary = null,
+                        error = e.message ?: "Erro ao abrir mensagem.",
+                    )
+                }
+                _uiState.update { it.copy(snackbarMessage = "Erro ao abrir mensagem: ${e.message}") }
             }
         }
     }
@@ -1374,14 +1417,35 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         updatePortal { it.copy(openedMail = null, openedMailSummary = null) }
     }
 
-    fun sendMailboxMessage(recipient: String, subject: String, body: String) {
+    fun sendMailboxMessage(
+        recipient: String,
+        subject: String,
+        body: String,
+        attachmentUri: Uri? = null,
+    ) {
         viewModelScope.launch {
             updatePortal { it.copy(isActionBusy = true) }
-            _uiState.update { it.copy(snackbarMessage = "Enviando mensagem via Caixa Postal...") }
             try {
-                val res = sdk.sendMailboxMessage(recipient, subject, body)
+                val (fileName, bytes, mime) = if (attachmentUri != null) {
+                    readUriFile(attachmentUri)
+                } else {
+                    Triple(null, null, "application/octet-stream")
+                }
+                val res = withUserPriority {
+                    sdk.sendMailboxMessage(
+                        recipientLogin = recipient,
+                        subject = subject,
+                        body = body,
+                        attachmentFileName = fileName,
+                        attachmentBytes = bytes,
+                        attachmentMimeType = mime,
+                    )
+                }
                 updatePortal { it.copy(isActionBusy = false) }
                 _uiState.update { it.copy(snackbarMessage = res.message) }
+                if (res.success && _uiState.value.portalServices.mailboxFolder == MailboxFolder.SENT) {
+                    loadMailboxPage(MailboxFolder.SENT, 0)
+                }
             } catch (e: Exception) {
                 updatePortal { it.copy(isActionBusy = false) }
                 _uiState.update { it.copy(snackbarMessage = "Erro ao enviar mensagem: ${e.message}") }
@@ -2343,44 +2407,30 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
             updatePortal { it.copy(isLoading = true, error = null, mailboxFolder = folder) }
             try {
                 seedKnownNamesFromCache()
-                if (folder == MailboxFolder.INBOX && page == 0) {
-                    val (combined, resolvedMap) = withUserPriority { sdk.getMailboxConversationMessages(knownUserNames.toMap()) }
-                    knownUserNames.putAll(resolvedMap)
-                    val inboxOnly = combined.filterNot { it.isSentByMe }
-                    val sentOnly = combined.filter { it.isSentByMe }
-                    offlineCache.update { it.copy(mailbox = inboxOnly) }
-                    updatePortal {
-                        it.copy(
-                            isLoading = false,
-                            mailbox = inboxOnly,
-                            mailboxSent = sentOnly,
-                            mailboxFolder = MailboxFolder.INBOX,
-                            mailboxPage = 0,
-                        )
-                    }
-                } else {
-                    val res = withUserPriority { sdk.getMailboxPage(folder, page) }
-                    val enriched = res.messages.map { msg ->
-                        val login = msg.senderLogin.ifBlank { msg.sender.substringBefore("/").substringBefore("(").trim() }
-                        val resolved = knownUserNames[login]
-                        if (!resolved.isNullOrBlank() && msg.senderDisplayName.isBlank()) {
-                            msg.copy(senderLogin = login, senderDisplayName = resolved)
-                        } else {
-                            msg.copy(senderLogin = login)
-                        }
-                    }
-                    updatePortal {
-                        it.copy(
-                            isLoading = false,
-                            mailbox = enriched,
-                            mailboxFolder = res.folder,
-                            mailboxPage = res.currentPage,
-                            mailboxTotalPages = res.totalPages,
-                        )
+                val res = withUserPriority { sdk.getMailboxPage(folder, page) }
+                val enriched = res.messages.map { msg ->
+                    val login = msg.senderLogin.ifBlank { msg.sender.substringBefore("/").substringBefore("(").trim() }
+                    val resolved = knownUserNames[login]
+                    if (!resolved.isNullOrBlank() && msg.senderDisplayName.isBlank()) {
+                        msg.copy(senderLogin = login, senderDisplayName = resolved)
+                    } else {
+                        msg.copy(senderLogin = login)
                     }
                 }
+                if (folder == MailboxFolder.INBOX && page == 0) {
+                    offlineCache.update { it.copy(mailbox = enriched) }
+                }
+                updatePortal {
+                    it.copy(
+                        isLoading = false,
+                        mailbox = enriched,
+                        mailboxFolder = res.folder,
+                        mailboxPage = res.currentPage,
+                        mailboxTotalPages = res.totalPages,
+                    )
+                }
             } catch (e: Exception) {
-                updatePortal { it.copy(isLoading = false, error = e.message) }
+                updatePortal { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar Caixa Postal.") }
             }
         }
     }
@@ -2645,16 +2695,39 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun downloadMailboxAttachment(summary: MailboxMessageSummary) {
+    fun deleteMailboxMessages(summaries: List<MailboxMessageSummary>) {
+        if (summaries.isEmpty()) return
         val currentFolder = _uiState.value.portalServices.mailboxFolder
         val currentPage = _uiState.value.portalServices.mailboxPage
         viewModelScope.launch {
-            withBusyFileKey("mail_attach:${summary.id}") {
-                _uiState.update { it.copy(snackbarMessage = "Baixando anexo para Downloads...") }
+            updatePortal { it.copy(isActionBusy = true) }
+            try {
+                val res = withUserPriority {
+                    sdk.deleteMailboxConversation(
+                        summaries = summaries,
+                        fallbackFolder = currentFolder,
+                        page = currentPage,
+                    )
+                }
+                updatePortal { it.copy(isActionBusy = false, openedMail = null, openedMailSummary = null) }
+                _uiState.update { it.copy(snackbarMessage = res.message) }
+                if (res.success) loadMailboxPage(currentFolder, currentPage)
+            } catch (e: Exception) {
+                updatePortal { it.copy(isActionBusy = false) }
+                _uiState.update { it.copy(snackbarMessage = "Erro ao excluir seleção: ${e.message}") }
+            }
+        }
+    }
+
+    fun downloadMailboxAttachment(summary: MailboxMessageSummary, previewOnly: Boolean = false) {
+        val currentFolder = _uiState.value.portalServices.mailboxFolder
+        val currentPage = _uiState.value.portalServices.mailboxPage
+        viewModelScope.launch {
+            withBusyFileKey("mail_attach:${summary.id}:$previewOnly") {
                 try {
-                    val file = sdk.downloadMailboxAttachment(summary, currentFolder, currentPage)
+                    val file = withUserPriority { sdk.downloadMailboxAttachment(summary, currentFolder, currentPage) }
                     if (file != null && file.bytes.isNotEmpty()) {
-                        saveAndPresentFile(file, displayTitle = file.fileName, downloadOnly = true)
+                        saveAndPresentFile(file, displayTitle = file.fileName, downloadOnly = !previewOnly)
                     } else {
                         _uiState.update { it.copy(snackbarMessage = "Anexo não disponível para download direto.") }
                     }
@@ -3024,8 +3097,14 @@ class SigaaAppViewModel(application: Application) : AndroidViewModel(application
                 online.scheduleWindows.firstOrNull()?.let { firstWin ->
                     val nextDate = parseFirstFutureOrCurrentDateMillis(firstWin.dateRange)
                     if (nextDate != null) {
+                        val winLabel = "${firstWin.title}: ${firstWin.dateRange}"
                         prefs.nextEnrollmentStartMillis = nextDate
-                        prefs.nextEnrollmentWindowLabel = "${firstWin.title}: ${firstWin.dateRange}"
+                        prefs.nextEnrollmentWindowLabel = winLabel
+                        br.unir.sigaa.app.notifications.SigaaSyncScheduler.scheduleEnrollmentOpeningAlerts(
+                            getApplication(),
+                            nextDate,
+                            winLabel,
+                        )
                     }
                 }
                 offlineCache.update {

@@ -141,7 +141,7 @@ fun ActivitiesHubScreen(
                     }
                 } else if (filteredFeed.isEmpty()) {
                     item {
-                        val hasCurrent = state.courses.any { it.isCurrent }
+                        val hasCurrent = state.courses.any { br.unir.sigaa.sdk.SigaaScheduleDecoder.isCourseOngoingNow(it) }
                         ExpressiveEmptyState(
                             icon = Icons.Rounded.TaskAlt,
                             title = if (hasCurrent) {

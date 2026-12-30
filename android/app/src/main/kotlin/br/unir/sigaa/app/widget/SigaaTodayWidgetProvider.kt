@@ -144,8 +144,8 @@ class SigaaTodayWidgetProvider : AppWidgetProvider() {
             val now = Calendar.getInstance()
             val todayCalDay = now.get(Calendar.DAY_OF_WEEK)
             val nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-            val currentCourses = cache.courses.filter { it.isCurrent }
-            val allCurrentSlots = SigaaScheduleDecoder.decodeAll(currentCourses)
+            val currentCourses = cache.courses.filter { SigaaScheduleDecoder.isCourseOngoingNow(it) }
+            val allCurrentSlots = SigaaScheduleDecoder.decodeAllActiveOn(currentCourses)
             val todaySlots = allCurrentSlots.filter { it.dayOfWeek == todayCalDay }.sortedBy { it.timeRange }
 
             // Se hoje não houver aula, mostra automaticamente o próximo dia letivo com aulas!

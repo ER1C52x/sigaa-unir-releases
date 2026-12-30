@@ -64,7 +64,7 @@ class SigaaSyncWorker(
             val cache = SigaaOfflineCache(applicationContext).load()
             val elapsedHours = (System.currentTimeMillis() - previous.lastSyncMillis) / 3_600_000L
             val isLateNight = hour in 0..5
-            val isVacationMode = cache.courses.isNotEmpty() && cache.courses.none { it.isCurrent }
+            val isVacationMode = cache.courses.isNotEmpty() && cache.courses.none { SigaaScheduleDecoder.isCourseOngoingNow(it) }
             if ((isLateNight && elapsedHours < 4L) || (isVacationMode && elapsedHours < 6L)) {
                 return Result.success()
             }
@@ -157,33 +157,18 @@ class SigaaSyncWorker(
                 }
             }
 
-            // 3.5 Novas mensagens pessoais na Caixa Postal
-            if (prefs.notifyMessages) {
-                runCatching {
-                    val inbox = client.getMailboxInbox()
-                    val hadMailBaseline = previous.initialized && previous.seenMessageIds.isNotEmpty()
-                    inbox.take(15).forEach { msg ->
-                        val uid = "M_${msg.id}"
-                        if (newMessageIds.add(uid) && hadMailBaseline && msg.isUnread) {
-                            notifCenter.postNotification(
-                                category = SigaaAlertCategory.MENSAGEM,
-                                title = "Nova mensagem de ${msg.sender.take(36)}",
-                                body = msg.subject.ifBlank { "Nova mensagem na Caixa Postal" },
-                                courseName = "Caixa Postal SIGAA",
-                                deepLinkTab = "PORTAL",
-                                deepLinkPortalModule = "CAIXA_POSTAL",
-                                dedupeKey = "mail:$uid",
-                            )
-                        }
-                    }
-                    persistProgress()
+            // 3.5 Atualiza cache silencioso da Caixa Postal (apenas para badge no Portal — sem notificações push)
+            runCatching {
+                val inbox = client.getMailboxInbox()
+                if (inbox.isNotEmpty()) {
+                    SigaaOfflineCache(applicationContext).update { it.copy(mailbox = inbox) }
                 }
             }
 
             // 4. Novas tarefas, notícias, arquivos e provas nas turmas atuais com delta/hash econômico
             val courses = client.getAllCourses()
             SigaaOfflineCache(applicationContext).update { it.copy(courses = courses) }
-            val targetCourses = courses.filter { it.isCurrent }.ifEmpty { courses.take(4) }.take(6)
+            val targetCourses = courses.filter { SigaaScheduleDecoder.isCourseOngoingNow(it) }.take(6)
 
             for (course in targetCourses) {
                 runCatching {
@@ -305,30 +290,25 @@ class SigaaSyncWorker(
     private fun checkEnrollmentOpeningAlert(prefs: SessionPreferences, notifCenter: SigaaNotificationCenter) {
         val startMs = prefs.nextEnrollmentStartMillis
         if (startMs <= 0L) return
-        val label = prefs.nextEnrollmentWindowLabel.ifBlank { "Período de Renovação de Matrícula" }
-        val todayCal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val daysUntil = ((startMs - todayCal.timeInMillis) / 86_400_000L).toInt()
-        when (daysUntil) {
-            0 -> notifCenter.postNotification(
+        val label = prefs.nextEnrollmentWindowLabel.ifBlank { "Matrícula Online" }
+        val nowMs = System.currentTimeMillis()
+        val remainingMs = startMs - nowMs
+        when {
+            remainingMs in 1L..(90L * 60_000L) -> notifCenter.postNotification(
                 category = SigaaAlertCategory.LEMBRETE,
-                title = "Rematrícula UNIR abre hoje!",
-                body = "$label • Abra a aba Matrícula no app para escolher suas turmas.",
+                title = "Falta 1 hora para a Matrícula Online!",
+                body = "$label • Prepare suas turmas para realizar a matrícula assim que abrir.",
                 deepLinkTab = "PORTAL",
                 deepLinkPortalModule = "MATRICULA_MATRIZ",
-                dedupeKey = "enrollment_open_$startMs",
+                dedupeKey = "enrollment_1hour_$startMs",
             )
-            1, 2, 3 -> notifCenter.postNotification(
+            remainingMs in (90L * 60_000L + 1L)..(26L * 3_600_000L) -> notifCenter.postNotification(
                 category = SigaaAlertCategory.LEMBRETE,
-                title = if (daysUntil == 1) "Rematrícula UNIR abre amanhã!" else "Rematrícula UNIR abre em $daysUntil dias",
-                body = label,
+                title = "Falta 1 dia para a Matrícula Online!",
+                body = "$label • Abertura amanhã. Verifique suas pesquisas institucionais pendentes.",
                 deepLinkTab = "PORTAL",
                 deepLinkPortalModule = "MATRICULA_MATRIZ",
-                dedupeKey = "enrollment_soon_${startMs}_$daysUntil",
+                dedupeKey = "enrollment_1day_$startMs",
             )
         }
     }
@@ -340,8 +320,9 @@ class SigaaSyncWorker(
         if (todayKey == lastAlertDayKey) return lastAlertDayKey
 
         val cache = SigaaOfflineCache(applicationContext).load()
-        val targetCourses = cache.courses.filter { it.isCurrent }.ifEmpty { cache.courses.take(8) }
-        val todaySlots = SigaaScheduleDecoder.decodeAll(targetCourses)
+        val targetCourses = cache.courses.filter { SigaaScheduleDecoder.isCourseOngoingNow(it) }
+        if (targetCourses.isEmpty()) return lastAlertDayKey
+        val todaySlots = SigaaScheduleDecoder.decodeAllActiveOn(targetCourses)
             .filter { it.dayOfWeek == now.get(Calendar.DAY_OF_WEEK) }
 
         val first = todaySlots.firstOrNull() ?: return lastAlertDayKey
@@ -412,7 +393,7 @@ class SigaaSyncWorker(
 
     private fun checkAbsenceThresholdAlerts(notifCenter: SigaaNotificationCenter) {
         val cache = SigaaOfflineCache(applicationContext).load()
-        val currentCourses = cache.courses.filter { it.isCurrent }
+        val currentCourses = cache.courses.filter { SigaaScheduleDecoder.isCourseOngoingNow(it) }
         currentCourses.forEach { course ->
             val att = cache.courseDetails[course.frontEndIdTurma]?.attendance ?: return@forEach
             val maxAllowed = (att.classesDefinedByWorkload * 0.25).toInt()
@@ -500,5 +481,74 @@ object SigaaSyncScheduler {
 
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK_NAME)
+    }
+
+    /**
+     * Agenda notificações exatas para 1 dia antes e 1 hora antes da abertura da Matrícula Online.
+     */
+    fun scheduleEnrollmentOpeningAlerts(context: Context, startMs: Long, windowLabel: String) {
+        val nowMs = System.currentTimeMillis()
+        val wm = WorkManager.getInstance(context)
+        val label = windowLabel.ifBlank { "Matrícula Online" }
+
+        val delay1Day = (startMs - 24L * 3_600_000L) - nowMs
+        if (delay1Day > 60_000L) {
+            val data1d = workDataOf(
+                EnrollmentOpeningAlertWorker.KEY_TITLE to "Falta 1 dia para a Matrícula Online!",
+                EnrollmentOpeningAlertWorker.KEY_BODY to "$label • Abertura amanhã. Verifique suas pesquisas institucionais pendentes.",
+                EnrollmentOpeningAlertWorker.KEY_DEDUPE to "enrollment_1day_$startMs",
+            )
+            val req1d = OneTimeWorkRequestBuilder<EnrollmentOpeningAlertWorker>()
+                .setInitialDelay(delay1Day, TimeUnit.MILLISECONDS)
+                .setInputData(data1d)
+                .build()
+            wm.enqueueUniqueWork("sigaa_enrollment_alert_1d", ExistingWorkPolicy.REPLACE, req1d)
+        }
+
+        val delay1Hour = (startMs - 3_600_000L) - nowMs
+        if (delay1Hour > 60_000L) {
+            val data1h = workDataOf(
+                EnrollmentOpeningAlertWorker.KEY_TITLE to "Falta 1 hora para a Matrícula Online!",
+                EnrollmentOpeningAlertWorker.KEY_BODY to "$label • Prepare suas turmas para realizar a matrícula assim que abrir.",
+                EnrollmentOpeningAlertWorker.KEY_DEDUPE to "enrollment_1hour_$startMs",
+            )
+            val req1h = OneTimeWorkRequestBuilder<EnrollmentOpeningAlertWorker>()
+                .setInitialDelay(delay1Hour, TimeUnit.MILLISECONDS)
+                .setInputData(data1h)
+                .build()
+            wm.enqueueUniqueWork("sigaa_enrollment_alert_1h", ExistingWorkPolicy.REPLACE, req1h)
+        }
+    }
+}
+
+/**
+ * Dispara o lembrete programado de 1 dia antes ou 1 hora antes da abertura da Matrícula Online.
+ */
+class EnrollmentOpeningAlertWorker(
+    appContext: Context,
+    workerParams: WorkerParameters,
+) : CoroutineWorker(appContext, workerParams) {
+
+    override suspend fun doWork(): Result {
+        val prefs = SessionPreferences(applicationContext)
+        if (!prefs.notificationsEnabled) return Result.success()
+        val title = inputData.getString(KEY_TITLE).orEmpty().ifBlank { "Matrícula Online UNIR" }
+        val body = inputData.getString(KEY_BODY).orEmpty().ifBlank { "A janela de matrícula está prestes a abrir." }
+        val dedupe = inputData.getString(KEY_DEDUPE).orEmpty().ifBlank { "enrollment_alert_$title" }
+        SigaaNotificationCenter(applicationContext).postNotification(
+            category = SigaaAlertCategory.LEMBRETE,
+            title = title,
+            body = body,
+            deepLinkTab = "PORTAL",
+            deepLinkPortalModule = "MATRICULA_MATRIZ",
+            dedupeKey = dedupe,
+        )
+        return Result.success()
+    }
+
+    companion object {
+        const val KEY_TITLE = "enrollment_alert_title"
+        const val KEY_BODY = "enrollment_alert_body"
+        const val KEY_DEDUPE = "enrollment_alert_dedupe"
     }
 }

@@ -1389,17 +1389,39 @@ internal object SigaaHtmlParser {
                     }
                 }
             }
-            val bodyParagraphs = lerMsg.select("tbody tr td")
-                .map { it.text().replace('\u00A0', ' ').trim() }
-                .filter {
-                    it.isNotBlank() &&
-                        !it.startsWith("<< Voltar") &&
-                        !it.equals("Voltar ao Sistema", ignoreCase = true)
-                }
             val attachmentName = lerMsg.selectFirst("tbody a[href*=verArquivo], tbody a[onclick*=baixar], tbody a[onclick*=anexo]")
                 ?.text()?.trim()?.takeIf { it.isNotBlank() }
+
+            val bodyParagraphs = lerMsg.select("tbody tr td").mapNotNull { td ->
+                val rawText = td.text().replace('\u00A0', ' ').trim()
+                if (rawText.isBlank()) return@mapNotNull null
+                val lower = rawText.lowercase()
+                // Ignora a barra de ações do SIGAA ("Responder Encaminhar Imprimir Remover") e links de navegação
+                if (
+                    rawText.startsWith("<< Voltar") ||
+                    rawText.equals("Voltar ao Sistema", ignoreCase = true) ||
+                    (attachmentName != null && rawText == attachmentName) ||
+                    (("responder" in lower && "encaminhar" in lower && "remover" in lower) && rawText.length < 80) ||
+                    td.selectFirst("a#form\\:remover, a[id*=responder], a[id*=encaminhar], a[id*=imprimir]") != null && rawText.length < 80
+                ) {
+                    return@mapNotNull null
+                }
+                val clone = td.clone()
+                clone.select("script, style, a#form\\:remover, a[id*=responder], a[id*=encaminhar], a[id*=imprimir]").remove()
+                clone.select("br").after("\\n")
+                clone.select("p, div").forEach { it.appendText("\\n") }
+                clone.text()
+                    .replace('\u00A0', ' ')
+                    .replace("\\n", "\n")
+                    .lines()
+                    .map { it.trimEnd() }
+                    .joinToString("\n")
+                    .replace(Regex("\n{3,}"), "\n\n")
+                    .trim()
+                    .takeIf { it.isNotBlank() }
+            }
             val body = bodyParagraphs
-                .filter { it != attachmentName }
+                .distinct()
                 .joinToString("\n\n")
                 .ifBlank { fallback.subject }
 

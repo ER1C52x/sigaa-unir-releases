@@ -346,7 +346,7 @@ internal fun InstitutionalEvaluationModuleView(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun EnrollmentAndMatrixModuleView(
     onlineState: EnrollmentOnlineState?,
@@ -362,6 +362,7 @@ internal fun EnrollmentAndMatrixModuleView(
     onOpenOfficialEnrollmentWebView: () -> Unit,
     onRefresh: () -> Unit,
 ) {
+    val context = LocalContext.current
     val haptics = rememberSigaaHaptics()
     val selectedMap = remember(onlineState) {
         mutableStateMapOf<String, String>().apply {
@@ -371,34 +372,36 @@ internal fun EnrollmentAndMatrixModuleView(
         }
     }
     var subTab by remember { mutableIntStateOf(0) }
+    var hasConfirmedInAppEnrollment by remember { mutableStateOf(false) }
+    var showEnrollmentRiskSheet by remember { mutableStateOf(false) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (pendingEvaluationsCount > 0) {
-            item {
+            item(key = "pending_evals_banner") {
                 Surface(
                     onClick = { haptics.tap(); onOpenEvaluations() },
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.AssignmentLate, null, Modifier.size(24.dp))
+                        Icon(Icons.Rounded.AssignmentLate, null, Modifier.size(22.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "$pendingEvaluationsCount Pesquisa(s) Institucional(is) pendente(s)",
+                                text = "$pendingEvaluationsCount Pesquisa(s) pendente(s)",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "Obrigatória antes da rematrícula! Toque aqui para responder nativamente agora.",
+                                text = "Obrigatória antes da matrícula • Toque para responder",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -408,9 +411,9 @@ internal fun EnrollmentAndMatrixModuleView(
             }
         }
 
-        item {
+        item(key = "enrollment_subtabs") {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                listOf("Rematrícula Online", "Matriz Curricular", "Comprovante").forEachIndexed { idx, label ->
+                listOf("Matrícula", "Matriz", "Comprovante").forEachIndexed { idx, label ->
                     SegmentedButton(
                         selected = subTab == idx,
                         onClick = { haptics.select(); subTab = idx },
@@ -424,17 +427,20 @@ internal fun EnrollmentAndMatrixModuleView(
 
         when (subTab) {
             0 -> {
-                item {
-                    val isOpen = onlineState?.isOpen == true
-                    val windows = onlineState?.scheduleWindows.orEmpty()
-                    val primaryWindow = remember(windows) {
-                        windows.firstOrNull { w ->
-                            val low = w.title.lowercase().replace("-", "")
-                            "matrícula online" in low || "matricula online" in low || "renova" in low || "rematr" in low
-                        } ?: windows.firstOrNull()
-                    }
+                val isOpen = onlineState?.isOpen == true
+                val allWindows = onlineState?.scheduleWindows.orEmpty().take(3)
+                val primaryWindow = allWindows.firstOrNull { w ->
+                    val low = w.title.lowercase().replace("-", "")
+                    "matrícula online" in low || "matricula online" in low || "renova" in low || "rematr" in low
+                } ?: allWindows.firstOrNull()
+                val extraWindows = allWindows.filter { it != primaryWindow }
+
+                item(key = "enrollment_hero") {
                     val primaryCountdown = remember(primaryWindow) {
                         primaryWindow?.let { computeEnrollmentCountdownDetail(it.dateRange) }
+                    }
+                    val primaryStatus = remember(primaryWindow) {
+                        primaryWindow?.let { computeEnrollmentWindowStatus(it.dateRange) }
                     }
                     Surface(
                         shape = RoundedCornerShape(26.dp),
@@ -442,206 +448,138 @@ internal fun EnrollmentAndMatrixModuleView(
                         contentColor = if (isOpen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Matrícula / Rematrícula Online",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    if (!onlineState?.periodLabel.isNullOrBlank()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (isOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = if (isOpen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(42.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = if (isOpen) Icons.Rounded.HowToReg else Icons.Rounded.EventAvailable,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        }
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            text = "Semestre ${onlineState?.periodLabel}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (isOpen) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                                            else MaterialTheme.colorScheme.primary,
+                                            text = primaryWindow?.title?.ifBlank { null } ?: "Matrícula Online",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.ExtraBold,
                                         )
+                                        if (!onlineState?.periodLabel.isNullOrBlank()) {
+                                            Text(
+                                                text = "Semestre ${onlineState?.periodLabel}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (isOpen) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                                else MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
                                     }
                                 }
                                 StatusPill(
-                                    text = if (isOpen) "Aberta" else "Fora do prazo",
-                                    containerColor = if (isOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = if (isOpen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
+                                    text = if (isOpen) "Aberta" else (primaryStatus?.first ?: "Fora do prazo"),
+                                    containerColor = if (isOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = if (isOpen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
                                 )
                             }
-                            Text(
-                                text = onlineState?.statusMessage?.ifBlank { null }
-                                    ?: "Não está no período oficial de matrículas on-line no momento.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (!isOpen) FontWeight.Medium else FontWeight.Normal,
-                            )
 
-                            // Destaque direto de QUANDO abre a rematrícula e QUANTO TEMPO FALTA!
-                            if (!isOpen && primaryWindow != null) {
-                                val primaryStatus = remember(primaryWindow.dateRange) {
-                                    computeEnrollmentWindowStatus(primaryWindow.dateRange)
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(14.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.weight(1f),
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Surface(
-                                                    shape = CircleShape,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                                    modifier = Modifier.size(36.dp),
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Icon(Icons.Rounded.EventAvailable, null, Modifier.size(20.dp))
-                                                    }
-                                                }
-                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Text(
-                                                        text = primaryWindow.title,
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                    )
-                                                    Text(
-                                                        text = primaryWindow.dateRange,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.90f),
-                                                    )
-                                                }
-                                            }
-                                            if (primaryStatus != null) {
-                                                Spacer(Modifier.width(8.dp))
-                                                StatusPill(
-                                                    text = primaryStatus.first,
-                                                    containerColor = MaterialTheme.colorScheme.primary,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                                )
-                                            }
-                                        }
-                                        if (!primaryCountdown.isNullOrBlank()) {
-                                            Text(
-                                                text = primaryCountdown,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                        }
-                                        if (primaryWindow.source.isNotBlank()) {
-                                            Text(
-                                                text = "Fonte: ${primaryWindow.source}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (!isOpen && primaryWindow == null && isLoadingEnrollment) {
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(14.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        LoadingIndicator(modifier = Modifier.size(22.dp))
-                                        Text(
-                                            text = "Consultando datas oficiais de Matrícula Online no calendário UNIR...",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Medium,
-                                        )
-                                    }
-                                }
-                            }
-
-                            FilledTonalButton(
-                                onClick = { haptics.tap(); onRefresh() },
-                                enabled = !isLoadingEnrollment,
-                                shape = CircleShape,
-                                modifier = Modifier.fillMaxWidth().height(46.dp),
-                            ) {
-                                if (isLoadingEnrollment) {
-                                    LoadingIndicator(modifier = Modifier.size(18.dp))
-                                } else {
-                                    Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
-                                }
-                                Spacer(Modifier.width(8.dp))
+                            if (isOpen) {
                                 Text(
-                                    if (isLoadingEnrollment) "Atualizando janela de matrícula..."
-                                    else "Verificar Turmas / Janela de Rematrícula"
+                                    text = onlineState?.statusMessage?.ifBlank { null }
+                                        ?: "O período oficial de Matrícula Online está aberto agora!",
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
-                            }
-                        }
-                    }
-                }
-
-                // Exibe outras janelas de Rematrícula / Redimensionamento além da principal (sem duplicar e sem despejar o calendário inteiro)
-                if (onlineState?.isOpen != true) {
-                    val allWindows = onlineState?.scheduleWindows.orEmpty().take(3)
-                    val primaryWindow = allWindows.firstOrNull { w ->
-                        val low = w.title.lowercase().replace("-", "")
-                        "matrícula online" in low || "matricula online" in low || "renova" in low || "rematr" in low
-                    } ?: allWindows.firstOrNull()
-                    val extraWindows = allWindows.filter { it != primaryWindow }
-                    if (extraWindows.isNotEmpty()) {
-                        item {
-                            ExpressiveSectionTitle(
-                                title = "Outras Janelas de Matrícula",
-                                trailing = "${extraWindows.size}",
-                            )
-                        }
-                        itemsIndexed(extraWindows, key = { idx, w -> "win_${w.title}_$idx" }) { idx, win ->
-                            val statusTag = computeEnrollmentWindowStatus(win.dateRange)
-                            SegmentedSurfaceCard(
-                                index = idx,
-                                totalCount = extraWindows.size,
-                            ) {
+                                if (!hasConfirmedInAppEnrollment) {
+                                    Button(
+                                        onClick = {
+                                            haptics.tap()
+                                            showEnrollmentRiskSheet = true
+                                        },
+                                        shape = CircleShape,
+                                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.HowToReg, null, Modifier.size(20.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Fazer Matrícula Online")
+                                    }
+                                }
+                            } else if (primaryWindow != null) {
+                                if (!primaryCountdown.isNullOrBlank()) {
+                                    Text(
+                                        text = primaryCountdown,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                Text(
+                                    text = primaryWindow.dateRange,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = "Aviso automático 1 dia e 1 hora antes da abertura",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            } else if (isLoadingEnrollment) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
+                                    LoadingIndicator(modifier = Modifier.size(22.dp))
+                                    Text(
+                                        text = "Consultando datas oficiais de Matrícula Online...",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = onlineState?.statusMessage?.ifBlank { null }
+                                        ?: "Fora do período oficial de Matrícula Online no momento.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            if (!isOpen && extraWindows.isNotEmpty()) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                extraWindows.forEach { win ->
+                                    val statusTag = computeEnrollmentWindowStatus(win.dateRange)
                                     Row(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            modifier = Modifier.size(34.dp),
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    Icons.Rounded.DateRange,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                        }
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(
                                                 text = win.title,
-                                                style = MaterialTheme.typography.titleSmall,
+                                                style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = FontWeight.Bold,
                                             )
                                             Text(
@@ -649,146 +587,27 @@ internal fun EnrollmentAndMatrixModuleView(
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
-                                            if (win.source.isNotBlank()) {
-                                                Text(
-                                                    text = "Fonte: ${win.source}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                )
-                                            }
+                                        }
+                                        if (statusTag != null) {
+                                            Spacer(Modifier.width(8.dp))
+                                            StatusPill(
+                                                text = statusTag.first,
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
                                         }
                                     }
-                                    if (statusTag != null) {
-                                        Spacer(Modifier.width(8.dp))
-                                        StatusPill(
-                                            text = statusTag.first,
-                                            containerColor = if (statusTag.second) {
-                                                MaterialTheme.colorScheme.primaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceContainerHighest
-                                            },
-                                            contentColor = if (statusTag.second) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (!onlineState?.orientationsSummary.isNullOrBlank()) {
-                        item(key = "enrollment_orientations") {
-                            Surface(
-                                shape = RoundedCornerShape(22.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                                        Text(
-                                            text = "Orientações de Matrícula (SIGAA)",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                    Text(
-                                        text = onlineState?.orientationsSummary.orEmpty(),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (!onlineState?.processingResultSummary.isNullOrBlank()) {
-                        item(key = "enrollment_processing") {
-                            Surface(
-                                shape = RoundedCornerShape(22.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Icon(Icons.AutoMirrored.Rounded.FactCheck, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(20.dp))
-                                        Text(
-                                            text = "Resultado do Último Processamento",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                    Text(
-                                        text = onlineState?.processingResultSummary.orEmpty(),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    item(key = "enrollment_quick_links") {
-                        ExpressiveSectionTitle("Consultas & Atalhos da Matrícula")
-                    }
-                    item(key = "enrollment_quick_actions") {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            SegmentedSurfaceCard(index = 0, totalCount = 3, onClick = { haptics.tap(); subTab = 2 }) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Icon(Icons.AutoMirrored.Rounded.ReceiptLong, null, tint = MaterialTheme.colorScheme.primary)
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Ver Comprovante de Matrícula", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                        Text("Turmas matriculadas e horários do semestre", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                            SegmentedSurfaceCard(index = 1, totalCount = 3, onClick = { haptics.tap(); subTab = 1 }) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Icon(Icons.Rounded.AccountTree, null, tint = MaterialTheme.colorScheme.primary)
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Planejar com Matriz Curricular", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                        Text("Consulte disciplinas pendentes e carga horária", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                            SegmentedSurfaceCard(index = 2, totalCount = 3, onClick = { haptics.tap(); onOpenCalendar() }) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Icon(Icons.Rounded.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary)
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Abrir Calendário Acadêmico UNIR", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                        Text("Todas as datas de matrícula, ajustes e férias", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
                     }
                 }
 
-                val offered = onlineState?.offeredClasses.orEmpty()
+                val offered = if (isOpen && hasConfirmedInAppEnrollment) {
+                    onlineState?.offeredClasses.orEmpty()
+                } else {
+                    emptyList()
+                }
                 val selectedClasses = offered.filter { selectedMap.containsKey(it.checkboxName) }
                 val scheduleConflicts = detectEnrollmentScheduleConflicts(selectedClasses)
                 if (scheduleConflicts.isNotEmpty()) {
@@ -957,6 +776,119 @@ internal fun EnrollmentAndMatrixModuleView(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (showEnrollmentRiskSheet) {
+        var secondsLeft by remember { mutableIntStateOf(6) }
+        LaunchedEffect(Unit) {
+            while (secondsLeft > 0) {
+                kotlinx.coroutines.delay(1_000L)
+                secondsLeft--
+            }
+        }
+        ModalBottomSheet(
+            onDismissRequest = { showEnrollmentRiskSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.WarningAmber, contentDescription = null, modifier = Modifier.size(24.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Atenção antes de continuar",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = "Matrícula Online pelo aplicativo",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "A matrícula online dentro do aplicativo é experimental e pode não funcionar corretamente no momento do envio ou confirmação das turmas no SIGAA.\n\nPara garantir sua vaga sem risco de erro, recomendamos fazer a matrícula diretamente pelo site oficial do SIGAA no navegador do celular.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        haptics.confirm()
+                        showEnrollmentRiskSheet = false
+                        runCatching {
+                            val intent = android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://sigaa.unir.br/sigaa/verPortalDiscente.do"),
+                            ).apply {
+                                addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(intent)
+                        }
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Abrir SIGAA Web no navegador")
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        haptics.tap()
+                        showEnrollmentRiskSheet = false
+                        hasConfirmedInAppEnrollment = true
+                    },
+                    enabled = secondsLeft == 0,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                ) {
+                    Text(
+                        text = if (secondsLeft > 0) {
+                            "Continuar no app (${secondsLeft}s)"
+                        } else {
+                            "Entendi, continuar no app"
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                Spacer(Modifier.height(6.dp))
             }
         }
     }

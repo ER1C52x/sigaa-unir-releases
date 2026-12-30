@@ -658,7 +658,6 @@ fun ProfileScreen(
                                             if (state.notifyTasks) "Tarefas" else null,
                                             if (state.notifyGrades) "Notas" else null,
                                             if (state.notifyNewsAndFiles) "Notícias" else null,
-                                            if (state.notifyMessages) "Chat" else null,
                                             if (state.notifyNextClass) "Aulas" else null,
                                         )
                                         append(if (active.isEmpty()) "Nenhum filtro ativo" else active.joinToString(", "))
@@ -822,7 +821,7 @@ fun ProfileScreen(
 
                         SegmentedSurfaceCard(index = 2, totalCount = 3) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                InfoRow("Versão", "4.11.1 (ME3 Completo)")
+                                InfoRow("Versão", "4.12.1 (ME3 Completo)")
                                 InfoRow("Projeto", "Não oficial • Sem vínculo com a UNIR")
                                 InfoRow("Servidor", "sigaa.unir.br")
                                 InfoRow("Segurança", "Android Keystore AES-256-GCM")
@@ -1047,7 +1046,6 @@ private fun NotificationPreferencesSheet(
             ToggleSettingRow("Tarefas, trabalhos e provas", state.notifyTasks, onToggleNotifyTasks)
             ToggleSettingRow("Notas lançadas e médias", state.notifyGrades, onToggleNotifyGrades)
             ToggleSettingRow("Notícias e novos arquivos", state.notifyNewsAndFiles, onToggleNotifyNews)
-            ToggleSettingRow("Mensagens da Caixa Postal", state.notifyMessages, onToggleNotifyMessages)
             ToggleSettingRow("Resumo da próxima aula do dia", state.notifyNextClass, onToggleNotifyNextClass)
 
             HorizontalDivider()

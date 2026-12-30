@@ -59,6 +59,7 @@ fun CoursesScreen(
 ) {
     val haptics = rememberSigaaHaptics()
     var showPastCoursesSheet by rememberSaveable { mutableStateOf(false) }
+    var showUpcomingCoursesSheet by rememberSaveable { mutableStateOf(false) }
     var showCustomizeHomeSheet by rememberSaveable { mutableStateOf(false) }
     val useTwoColumnCourses = LocalConfiguration.current.screenWidthDp >= 600 && selectedCourseId == null
 
@@ -73,15 +74,18 @@ fun CoursesScreen(
     }
 
     val currentCourses = remember(state.courses) {
-        state.courses.filter { it.isCurrent }
+        state.courses.filter { SigaaScheduleDecoder.isCourseOngoingNow(it) }
+    }
+    val upcomingCourses = remember(state.courses) {
+        state.courses.filter { SigaaScheduleDecoder.isCourseUpcoming(it) }
     }
     val pastCourses = remember(state.courses) {
-        state.courses.filterNot { it.isCurrent }
+        state.courses.filter { !it.isCurrent || (it.isCurrent && SigaaScheduleDecoder.hasCourseEnded(it.schedule)) }
     }
 
     val todayCalDay = remember { Calendar.getInstance().get(Calendar.DAY_OF_WEEK) }
     val currentSlots = remember(currentCourses) {
-        SigaaScheduleDecoder.decodeAll(currentCourses)
+        SigaaScheduleDecoder.decodeAllActiveOn(currentCourses)
     }
     val todaySlots = remember(currentSlots, todayCalDay) {
         currentSlots.filter { it.dayOfWeek == todayCalDay }
@@ -976,6 +980,59 @@ fun CoursesScreen(
                     }
                 }
 
+                // Botão discreto para Turmas Futuras / Férias (cujas aulas ainda não iniciaram)
+                if (upcomingCourses.isNotEmpty()) {
+                    item(key = "upcoming_courses_button") {
+                        val earliestStart = remember(upcomingCourses) {
+                            upcomingCourses
+                                .mapNotNull { SigaaScheduleDecoder.extractDateBounds(it.schedule) }
+                                .minByOrNull { it.startDate }
+                                ?.startDateFormatted
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Surface(
+                            onClick = { showUpcomingCoursesSheet = true },
+                            shape = RoundedCornerShape(22.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 15.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Event,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                    )
+                                    Column {
+                                        Text(
+                                            text = "Turmas futuras / Férias",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = buildString {
+                                                append("${upcomingCourses.size} disciplina(s) ainda não iniciada(s)")
+                                                if (!earliestStart.isNullOrBlank()) append(" • inicia em $earliestStart")
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = "Ver turmas futuras")
+                            }
+                        }
+                    }
+                }
+
                 // Botão explícito e organizado para Turmas Anteriores (sem misturar na tela inicial)
                 if (pastCourses.isNotEmpty()) {
                     item(key = "past_courses_button") {
@@ -1020,6 +1077,18 @@ fun CoursesScreen(
                 }
             }
         }
+    }
+
+    if (showUpcomingCoursesSheet) {
+        PastCoursesSheet(
+            pastCourses = upcomingCourses,
+            selectedCourseId = selectedCourseId,
+            onOpenCourse = { c ->
+                showUpcomingCoursesSheet = false
+                onOpenCourse(c)
+            },
+            onDismiss = { showUpcomingCoursesSheet = false },
+        )
     }
 
     if (showPastCoursesSheet) {

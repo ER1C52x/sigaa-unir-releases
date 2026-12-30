@@ -1,18 +1,17 @@
 {
-  "versionCode": 30,
-  "versionName": "4.11.1",
-  "releaseDate": "2026-12-29",
+  "versionCode": 32,
+  "versionName": "4.12.1",
+  "releaseDate": "2026-12-30",
   "minAndroid": "Android 8.0+ (API 26)",
   "apkSize": "3,3 MB",
-  "downloadUrl": "https://github.com/ER1C52x/sigaa-unir-releases/releases/download/v4.11.1/sigaa-v4.11.1.apk",
+  "downloadUrl": "https://github.com/ER1C52x/sigaa-unir-releases/releases/download/v4.12.1/sigaa-v4.12.1.apk",
   "pageUrl": "https://sigaa-8ee0a.web.app",
   "mandatory": false,
-  "title": "SIGAA UNIR App v4.11.1",
-  "summary": "Menu completo de Atividades Complementares, busca no acervo da Biblioteca com exemplares por campus, links clicáveis, pré-visualização de anexos, Material 3 Expressive em todos os loaders e correções de codificação e Turma Virtual.",
+  "title": "SIGAA UNIR App v4.12.1",
+  "summary": "Ocultação automática de turmas futuras/férias antes do início das aulas, Caixa Postal totalmente reescrita na estrutura oficial do SIGAA, tela de Matrícula reorganizada com alertas de 1 dia e 1 hora antes e aviso de segurança antes da matrícula no app.",
   "changelog": [
-    "Menu completo de Atividades Complementares (ACC) com barra de progresso, meta personalizável, filtros por status, visualização de PDF e envio direto pelo app.",
-    "Busca no acervo oficial da Biblioteca com filtro por campus e consulta de exemplares disponíveis (inclusive direto pelas Referências das disciplinas).",
-    "Links clicáveis nos conteúdos das disciplinas, pré-visualização de PDF/imagem antes do envio e Tela Inicial personalizável.",
-    "Correções de acentos/caracteres especiais em formulários com anexo (ISO-8859-1), tarefas sumindo na Turma Virtual, dados pessoais na Biblioteca e troca entre disciplinas."
+    "Filtro automático por datas letivas das turmas: disciplinas futuras ou de férias que ainda não começaram ficam ocultas da Home, Aula Agora, Horários, Widget e Notificações, acessíveis pelo botão discreto 'Turmas futuras / Férias'.",
+    "Caixa Postal totalmente reescrita na mesma estrutura do SIGAA (Entrada, Saída, Lixeira, busca, seleção múltipla, paginação real, leitura limpa com links clicáveis, anexos e resposta), sem envio de notificações push.",
+    "Tela de Matrícula & Matriz reorganizada e mais limpa, com notificações automáticas 1 dia e 1 hora antes da abertura e aviso de segurança (com trava de 6s e opção de abrir no navegador externo) quando a matrícula abrir."
   ]
 }
