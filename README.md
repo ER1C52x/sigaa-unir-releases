@@ -16,7 +16,7 @@ O **SIGAA UNIR App** é um cliente Android nativo construído em **Kotlin + Jetp
 - **Turmas Virtuais:** aulas, tópicos, notícias, notas, frequência real, materiais (com visualizador interno de PDF e imagens), tarefas (incluindo envio de arquivos), questionários, enquetes, participantes e estatísticas.
 - **Notas & Atividades:** resumo de médias, prazos centralizados e lembretes personalizados.
 - **Portal UNIR:** Carteirinha e cardápio do RU (com cache offline), Caixa Postal em formato de chat, Matrícula/Rematrícula Online com contagem regressiva, Avaliações Institucionais nativas, Calendário Acadêmico, Biblioteca, Atividades Complementares, Pesquisa, Extensão, Monitoria, Bolsas/SAE e Estágios.
-- **Experiência Nativa:** 12 temas oficiais do SIGAA, modo claro/escuro, gestos preditivos, modo offline em cache local e suporte adaptado para tablets e modo paisagem.
+- **Experiência Nativa:** 12 temas de cores inspirados no do SIGAA, modo claro/escuro, gestos preditivos, modo offline em cache local e suporte adaptado para tablets e modo paisagem.
 
 ---
 
