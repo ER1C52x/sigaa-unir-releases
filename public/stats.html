@@ -2,155 +2,398 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Painel de Estatísticas Anônimas — SIGAA UNIR App</title>
+  <meta name="theme-color" content="#055bed" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SIGAA Stats" />
+  <title>SIGAA Stats — Painel Mobile</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #f6f8fb;
+      --bg: #f3f6fb;
       --surface: #ffffff;
-      --surface-alt: #f0f4f9;
-      --text: #1a1c1e;
-      --muted: #5f6368;
-      --border: #dfe3ea;
+      --surface-alt: #ebf0f8;
+      --surface-strong: #e1e8f5;
+      --text: #111418;
+      --muted: #5c6573;
+      --border: #dce3ef;
       --accent: #055bed;
-      --accent-soft: #e8f0fe;
+      --accent-soft: #e6efff;
+      --accent-text: #0446b8;
       --success: #0d7a47;
-      --success-bg: #e6f4ea;
+      --success-bg: #e3f5ec;
       --danger: #c5221f;
-      --danger-bg: #fce8e6;
-      --radius: 18px;
+      --danger-bg: #fdeaea;
+      --warning: #9a6700;
+      --warning-bg: #fff4d6;
+      --radius: 20px;
+      --nav-h: 68px;
+      --shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1217;
+        --surface: #181c23;
+        --surface-alt: #212731;
+        --surface-strong: #2a313e;
+        --text: #edf1f7;
+        --muted: #98a2b3;
+        --border: #2a313d;
+        --accent: #5b9bff;
+        --accent-soft: #1a2d4d;
+        --accent-text: #9ec4ff;
+        --success: #5fd69b;
+        --success-bg: #123325;
+        --danger: #ff8a80;
+        --danger-bg: #3b1c1c;
+        --warning: #ffd570;
+        --warning-bg: #382c12;
+        --shadow: 0 2px 14px rgba(0, 0, 0, 0.32);
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
       font-family: "Inter", system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.45;
       min-height: 100vh;
+      overscroll-behavior-y: contain;
     }
-    .container { max-width: 1120px; margin: 0 auto; padding: 24px 18px 56px; }
+
+    .app-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: calc(12px + env(safe-area-inset-top)) 14px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom));
+    }
+
+    /* TOPBAR */
     .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 22px;
+      gap: 10px;
+      padding: 10px 4px 12px;
+      background: var(--bg);
+      margin-bottom: 6px;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .brand-icon {
-      width: 44px; height: 44px; border-radius: 13px; overflow: hidden;
-      box-shadow: 0 6px 16px rgba(5, 91, 237, 0.22);
+      width: 40px; height: 40px; border-radius: 13px; overflow: hidden;
+      box-shadow: 0 4px 12px rgba(5, 91, 237, 0.28);
       flex-shrink: 0;
     }
-    .brand h1 { font-family: "Plus Jakarta Sans", sans-serif; font-size: 1.25rem; font-weight: 800; }
-    .brand p { font-size: 0.82rem; color: var(--muted); }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .btn {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 9px 16px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--surface); color: var(--text); font-size: 0.85rem; font-weight: 600;
-      cursor: pointer; transition: 0.15s ease; text-decoration: none;
+    .brand-text { min-width: 0; }
+    .brand h1 {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 1.08rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .btn:hover { background: var(--surface-alt); }
+    .brand p { font-size: 0.74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .top-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 16px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 0.86rem; font-weight: 600;
+      cursor: pointer; transition: 0.15s ease; text-decoration: none; font-family: inherit;
+      min-height: 40px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .btn-primary:hover { filter: brightness(1.06); background: var(--accent); }
-    .btn-danger { color: var(--danger); border-color: #f4c7c3; background: var(--danger-bg); }
-    .btn-sm { padding: 6px 12px; font-size: 0.78rem; }
+    .btn-soft { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+    .btn-danger { color: var(--danger); border-color: transparent; background: var(--danger-bg); }
+    .btn-icon {
+      width: 40px; height: 40px; padding: 0; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      font-size: 1.05rem;
+    }
+    .btn-icon:active { transform: scale(0.94); }
+    .btn-sm { padding: 7px 12px; font-size: 0.78rem; min-height: 34px; }
+    .btn-block { width: 100%; }
+
+    /* CARDS */
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 20px;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+      padding: 16px;
+      box-shadow: var(--shadow);
     }
-    .auth-wrap { max-width: 480px; margin: 36px auto 0; }
-    .field { display: grid; gap: 6px; margin-bottom: 14px; }
-    .field label { font-size: 0.83rem; font-weight: 600; color: var(--text); }
-    .field input {
-      width: 100%; padding: 11px 14px; border-radius: 12px;
-      border: 1px solid var(--border); font-size: 0.92rem; background: #fff;
-      font-family: inherit;
+    .card h2 {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
-    .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-    .field small { font-size: 0.77rem; color: var(--muted); }
+
+    /* AUTH */
+    .auth-wrap { max-width: 440px; margin: 20px auto 0; }
+    .field { display: grid; gap: 6px; margin-bottom: 13px; }
+    .field label { font-size: 0.82rem; font-weight: 600; color: var(--text); }
+    .field input, .field textarea {
+      width: 100%; padding: 12px 14px; border-radius: 14px;
+      border: 1px solid var(--border); font-size: 0.95rem;
+      background: var(--surface-alt); color: var(--text); font-family: inherit;
+    }
+    .field input:focus, .field textarea:focus {
+      outline: none; border-color: var(--accent); background: var(--surface);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .field small { font-size: 0.75rem; color: var(--muted); }
+    .check-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 14px; background: var(--surface-alt);
+      margin-bottom: 14px; cursor: pointer; font-size: 0.85rem; font-weight: 500;
+    }
+    .check-row input { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
+
+    /* ALERTS */
     .alert {
-      padding: 12px 14px; border-radius: 12px; font-size: 0.84rem; margin-bottom: 14px;
-      background: var(--danger-bg); color: var(--danger); border: 1px solid #f4c7c3;
+      padding: 12px 14px; border-radius: 14px; font-size: 0.83rem; margin-bottom: 12px;
+      background: var(--danger-bg); color: var(--danger);
     }
-    .alert.info { background: var(--accent-soft); color: #0c42a3; border-color: #bfd6fb; }
-    .alert.ok { background: var(--success-bg); color: var(--success); border-color: #b7e1cd; }
-    details.setup-guide {
-      margin-top: 16px; border: 1px solid var(--border); border-radius: 14px;
-      padding: 12px 14px; background: var(--surface-alt); font-size: 0.83rem;
-    }
-    details.setup-guide summary { cursor: pointer; font-weight: 700; color: var(--text); }
-    details.setup-guide ol { margin: 10px 0 0 18px; display: grid; gap: 7px; color: var(--muted); }
-    details.setup-guide code {
-      background: #fff; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border);
-      font-size: 0.78rem; color: var(--text);
-    }
+    .alert.info { background: var(--accent-soft); color: var(--accent-text); }
+    .alert.ok { background: var(--success-bg); color: var(--success); }
+
+    /* KPI GRID */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-    .kpi { padding: 18px; }
-    .kpi-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
-    .kpi-value { font-family: "Plus Jakarta Sans", sans-serif; font-size: 1.9rem; font-weight: 800; margin-top: 4px; }
-    .kpi-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
-    .charts-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-    .card h2 { font-family: "Plus Jakarta Sans", sans-serif; font-size: 1rem; font-weight: 700; margin-bottom: 12px; }
-    .bar-list { display: grid; gap: 10px; }
-    .bar-row { display: grid; gap: 4px; }
-    .bar-meta { display: flex; justify-content: space-between; font-size: 0.82rem; }
-    .bar-track { height: 8px; border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
-    .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); }
-    .toolbar {
-      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
       margin-bottom: 14px;
     }
-    .search-input {
-      flex: 1 1 240px; padding: 9px 14px; border-radius: 999px;
-      border: 1px solid var(--border); font-size: 0.87rem; background: #fff;
+    @media (min-width: 760px) {
+      .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
     }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .kpi { padding: 14px 15px; display: grid; gap: 2px; }
+    .kpi-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+    .kpi-value {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 1.65rem;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+    .kpi-sub { font-size: 0.72rem; color: var(--muted); }
+
+    /* CHARTS */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (min-width: 760px) {
+      .charts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .bar-list { display: grid; gap: 10px; }
+    .bar-row { display: grid; gap: 4px; }
+    .bar-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 0.82rem; align-items: baseline; }
+    .bar-meta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { height: 8px; border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.35s ease; }
+
+    /* SEARCH & CHIPS */
+    .search-box {
+      width: 100%; padding: 11px 16px; border-radius: 999px;
+      border: 1px solid var(--border); font-size: 0.92rem;
+      background: var(--surface); color: var(--text); font-family: inherit;
+      margin-bottom: 10px;
+    }
+    .search-box:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .chips {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .chips::-webkit-scrollbar { display: none; }
     .chip {
-      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
-      background: #fff; font-size: 0.8rem; font-weight: 600; color: var(--muted); cursor: pointer;
+      flex-shrink: 0;
+      padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); font-size: 0.8rem; font-weight: 600; color: var(--muted);
+      cursor: pointer; font-family: inherit;
     }
-    .chip.active { background: var(--accent-soft); color: var(--accent); border-color: #bfd6fb; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    th { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); font-weight: 700; }
+    .chip.active { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+
+    /* MOBILE DEVICE CARDS */
+    .device-list { display: grid; gap: 10px; }
+    @media (min-width: 820px) {
+      .device-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .device-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+      box-shadow: var(--shadow);
+    }
+    .device-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .device-title-wrap { min-width: 0; flex: 1; }
+    .device-name {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 0.98rem;
+      font-weight: 800;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .device-raw {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .pill {
-      display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
     }
-    .pill-phone { background: var(--accent-soft); color: var(--accent); }
+    .pill-phone { background: var(--accent-soft); color: var(--accent-text); }
     .pill-tablet { background: var(--success-bg); color: var(--success); }
     .pill-ver { background: var(--surface-alt); color: var(--text); }
-    .muted { color: var(--muted); font-size: 0.78rem; }
+    .pill-tag { background: var(--warning-bg); color: var(--warning); }
+    .device-meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--surface-alt);
+      font-size: 0.76rem;
+    }
+    .device-meta div span { display: block; color: var(--muted); font-size: 0.69rem; }
+    .device-meta div strong { font-weight: 700; }
+    .device-actions { display: flex; gap: 8px; }
+    .device-actions .btn { flex: 1; }
+
+    /* ALIASES LIST */
+    .alias-list { display: grid; gap: 8px; margin-top: 10px; }
+    .alias-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 14px; background: var(--surface-alt); font-size: 0.83rem;
+    }
+    .alias-row code { font-size: 0.76rem; color: var(--muted); }
+
+    /* BOTTOM NAVIGATION */
+    .bottom-nav {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 30;
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.06);
+    }
+    .nav-btn {
+      border: 0; background: transparent; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      font-family: inherit; font-size: 0.72rem; font-weight: 600; cursor: pointer;
+    }
+    .nav-btn .nav-pill {
+      padding: 3px 16px; border-radius: 999px; font-size: 1.05rem; transition: 0.15s ease;
+    }
+    .nav-btn.active { color: var(--accent-text); font-weight: 700; }
+    .nav-btn.active .nav-pill { background: var(--accent-soft); }
+
+    @media (min-width: 900px) {
+      .app-shell { padding-bottom: 48px; }
+      .bottom-nav {
+        position: static;
+        height: auto;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        max-width: 460px;
+        margin: 0 auto 18px;
+        padding: 4px;
+        box-shadow: none;
+      }
+      .nav-btn { flex-direction: row; padding: 8px 12px; gap: 6px; border-radius: 999px; font-size: 0.84rem; }
+      .nav-btn.active { background: var(--accent-soft); }
+      .nav-btn.active .nav-pill { background: transparent; padding: 0; }
+      .nav-btn .nav-pill { padding: 0; font-size: 0.95rem; }
+    }
+
+    /* BOTTOM SHEET MODAL */
+    .sheet-backdrop {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(0, 0, 0, 0.48);
+      display: flex; align-items: flex-end; justify-content: center;
+      padding: 0;
+    }
+    @media (min-width: 600px) {
+      .sheet-backdrop { align-items: center; padding: 20px; }
+    }
+    .sheet {
+      width: 100%; max-width: 460px;
+      background: var(--surface);
+      border-radius: 26px 26px 0 0;
+      padding: 14px 20px calc(22px + env(safe-area-inset-bottom));
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    @media (min-width: 600px) {
+      .sheet { border-radius: 24px; padding: 22px; }
+    }
+    .sheet-handle {
+      width: 40px; height: 4px; border-radius: 999px; background: var(--border);
+      margin: 0 auto 14px;
+    }
+    @media (min-width: 600px) {
+      .sheet-handle { display: none; }
+    }
+    .sheet h3 { font-family: "Plus Jakarta Sans", sans-serif; font-size: 1.1rem; font-weight: 800; margin-bottom: 4px; }
+
+    .muted { color: var(--muted); font-size: 0.8rem; }
     .hidden { display: none !important; }
     .empty { text-align: center; padding: 36px 16px; color: var(--muted); font-size: 0.9rem; }
+    .stack { display: grid; gap: 12px; }
+    .row-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    .spinning { animation: spin 0.9s linear infinite; display: inline-block; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    details.setup-guide {
+      margin-top: 14px; border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 14px; background: var(--surface-alt); font-size: 0.82rem;
+    }
+    details.setup-guide summary { cursor: pointer; font-weight: 700; }
+    details.setup-guide ol { margin: 10px 0 0 18px; display: grid; gap: 7px; color: var(--muted); }
+    details.setup-guide code {
+      background: var(--surface); padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border);
+      font-size: 0.76rem; color: var(--text);
+    }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="app-shell">
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 108 108" width="44" height="44">
+          <svg viewBox="0 0 108 108" width="40" height="40">
             <defs>
               <linearGradient id="g" x1="0%" y1="0%" x2="0%" y2="100%">
                 <stop offset="0%" stop-color="#0866FF" />
@@ -161,34 +404,33 @@
             <path fill="#fff" fill-rule="evenodd" d="M 50.48,28.00 L 76.19,54.00 L 50.48,80.00 L 50.48,68.17 L 33.81,68.17 L 48.50,54.00 L 33.81,39.83 L 50.48,39.83 Z M 54.33,37.33 L 70.71,54.00 L 54.33,70.67 L 54.33,64.32 L 43.37,64.32 L 54.04,54.00 L 43.37,43.68 L 54.33,43.68 Z" />
           </svg>
         </div>
-        <div>
-          <h1>Painel de Estatísticas (100% Anônimo)</h1>
-          <p>Projeto Firebase <code>sigaa-8ee0a</code> • Retenção automática de 30 dias + histórico agregado</p>
+        <div class="brand-text">
+          <h1>SIGAA Stats</h1>
+          <p id="topbar-sub">Painel privado • Anônimo (30d)</p>
         </div>
       </div>
-      <div class="actions">
-        <a class="btn" href="/">← Página de Download</a>
-        <button type="button" id="btn-refresh" class="btn hidden" onclick="loadTelemetry()">↻ Atualizar</button>
-        <button type="button" id="btn-export" class="btn hidden" onclick="exportCsv()">⬇ Exportar CSV</button>
-        <button type="button" id="btn-logout" class="btn btn-danger hidden" onclick="logout()">Sair</button>
+      <div class="top-actions">
+        <button type="button" id="btn-refresh" class="btn-icon hidden" title="Atualizar" aria-label="Atualizar" onclick="loadTelemetry()">
+          <span id="refresh-icon">↻</span>
+        </button>
+        <button type="button" id="btn-logout" class="btn-icon hidden" title="Sair" aria-label="Sair" onclick="logout()">⏻</button>
       </div>
     </header>
 
-    <!-- LOGIN SECTION -->
+    <!-- AUTH -->
     <section id="auth-section" class="auth-wrap">
       <div class="card">
-        <h2>Entrar no Painel</h2>
+        <h2 style="font-size:1.15rem;margin-bottom:6px;">Entrar no Painel</h2>
         <p class="muted" style="margin-bottom:16px;">
-          Autentique-se com sua conta de administrador do Firebase Authentication (<code>sigaa-8ee0a</code>) para visualizar as estatísticas técnicas anônimas.
+          Use sua conta de administrador do Firebase (<code>sigaa-8ee0a</code>). Os dados ficam salvos apenas no seu navegador.
         </p>
 
         <div id="auth-error" class="alert hidden"></div>
 
         <form id="login-form">
           <div class="field">
-            <label for="api-key">Chave da API da Web (Firebase Web API Key)</label>
+            <label for="api-key">Firebase Web API Key</label>
             <input id="api-key" type="text" placeholder="AIzaSy..." required autocomplete="off" />
-            <small>Fica salva localmente apenas neste navegador. Encontre em Configurações do projeto → Geral.</small>
           </div>
           <div class="field">
             <label for="email">E-mail de administrador</label>
@@ -198,105 +440,171 @@
             <label for="password">Senha</label>
             <input id="password" type="password" placeholder="••••••••" required autocomplete="current-password" />
           </div>
-          <button type="submit" id="btn-login" class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;">
+          <label class="check-row">
+            <input id="remember-login" type="checkbox" checked />
+            <span>Manter conectado neste aparelho</span>
+          </label>
+          <button type="submit" id="btn-login" class="btn btn-primary btn-block" style="min-height:48px;">
             Entrar e carregar estatísticas
           </button>
         </form>
 
         <details class="setup-guide">
-          <summary>Configuração única no Firebase Console (Regras + TTL de 30 dias)</summary>
+          <summary>Como instalar como app no celular</summary>
           <ol>
-            <li>Abra as <a href="https://console.firebase.google.com/project/sigaa-8ee0a/firestore/databases/-default-/rules" target="_blank" rel="noopener"><strong>Regras do Firestore</strong></a>, cole o arquivo <a href="https://raw.githubusercontent.com/ER1C52x/sigaa-unir-releases/main/firestore.rules" target="_blank" rel="noopener"><code>firestore.rules</code></a> e clique em <strong>Publicar</strong>.</li>
-            <li>Para exclusão automática pelo próprio servidor do Google em 30 dias, vá em <strong>Firestore Database → TTL (Tempo de vida) → Criar política</strong>: grupo de coleções <code>app_telemetry</code>, campo de timestamp <code>expiresAt</code>. (Além disso, este painel também arquiva a contagem e apaga registros com +30 dias automaticamente ao abrir!)</li>
-            <li>Em <strong>Configurações do projeto → Geral</strong>, copie a <strong>Chave da API da Web</strong> (<code>AIza...</code>) para colar acima.</li>
+            <li>Abra este painel no Chrome do celular.</li>
+            <li>Toque no menu <strong>⋮</strong> → <strong>Adicionar à tela inicial</strong> (ou <strong>Instalar app</strong>).</li>
+            <li>Com <strong>Manter conectado</strong> ativo, ele abre direto nas estatísticas igual a um app nativo.</li>
           </ol>
         </details>
       </div>
     </section>
 
-    <!-- DASHBOARD SECTION -->
+    <!-- DASHBOARD -->
     <section id="dashboard-section" class="hidden">
+      <nav class="bottom-nav" aria-label="Navegação do painel">
+        <button type="button" class="nav-btn active" data-tab="overview" onclick="switchTab('overview')">
+          <span class="nav-pill">📊</span>
+          <span>Resumo</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="devices" onclick="switchTab('devices')">
+          <span class="nav-pill">📱</span>
+          <span>Aparelhos</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+          <span class="nav-pill">🏷️</span>
+          <span>Tags &amp; Config</span>
+        </button>
+      </nav>
+
       <div id="dash-alert" class="alert info hidden"></div>
-      <div id="rules-help-banner" class="card hidden" style="margin-bottom:16px;border-color:#bfd6fb;background:#f4f8ff;">
-        <h2 style="margin-bottom:6px;">Como resolver "Missing or insufficient permissions" (1 minuto)</h2>
-        <p class="muted" style="margin-bottom:10px;">
-          Sua Web API Key, e-mail e senha funcionaram! Falta apenas publicar as regras atualizadas de <code>firestore.rules</code> na aba Regras do Firestore.
-        </p>
-        <ol style="margin-left:18px;font-size:0.84rem;color:var(--text);display:grid;gap:6px;">
-          <li>Abra <a href="https://raw.githubusercontent.com/ER1C52x/sigaa-unir-releases/main/firestore.rules" target="_blank" rel="noopener"><strong>firestore.rules no GitHub</strong></a> e copie tudo (Ctrl+A, Ctrl+C).</li>
-          <li>Abra a aba <a href="https://console.firebase.google.com/project/sigaa-8ee0a/firestore/databases/-default-/rules" target="_blank" rel="noopener"><strong>Regras do Firestore (sigaa-8ee0a)</strong></a>, cole e clique em <strong>Publicar</strong>.</li>
-          <li>Clique em <strong>↻ Atualizar</strong> aqui no topo!</li>
-        </ol>
-      </div>
 
-      <div class="kpi-grid">
-        <div class="card kpi">
-          <div class="kpi-label">Total histórico de instalações</div>
-          <div class="kpi-value" id="kpi-historical">0</div>
-          <div class="kpi-sub" id="kpi-historical-sub">0 ativas (30d) + 0 arquivadas</div>
-        </div>
-        <div class="card kpi">
-          <div class="kpi-label">Ativos (últimos 30 dias)</div>
-          <div class="kpi-value" id="kpi-active30">0</div>
-          <div class="kpi-sub" id="kpi-active7">0 nos últimos 7d • 0 em 24h</div>
-        </div>
-        <div class="card kpi">
-          <div class="kpi-label">Total histórico de acessos</div>
-          <div class="kpi-value" id="kpi-logins">0</div>
-          <div class="kpi-sub">Sessões registradas (ativas + histórico)</div>
-        </div>
-        <div class="card kpi">
-          <div class="kpi-label">Celulares vs. Tablets (30d)</div>
-          <div class="kpi-value" id="kpi-devices-split">0 / 0</div>
-          <div class="kpi-sub">Apenas metadados técnicos anônimos</div>
-        </div>
-      </div>
-
-      <div class="charts-grid">
-        <div class="card">
-          <h2>Tipo de dispositivo</h2>
-          <div class="bar-list" id="chart-device-type"></div>
-        </div>
-        <div class="card">
-          <h2>Versões do aplicativo</h2>
-          <div class="bar-list" id="chart-versions"></div>
-        </div>
-        <div class="card">
-          <h2>Versões do Android</h2>
-          <div class="bar-list" id="chart-android"></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="toolbar">
-          <input id="search-box" class="search-input" type="search" placeholder="Buscar por modelo do aparelho, Android, tipo ou versão..." oninput="renderTable()" />
-          <div class="chips" id="filter-chips">
-            <button type="button" class="chip active" data-filter="all" onclick="setFilter('all')">Todos (30d)</button>
-            <button type="button" class="chip" data-filter="Celular" onclick="setFilter('Celular')">Celulares</button>
-            <button type="button" class="chip" data-filter="Tablet" onclick="setFilter('Tablet')">Tablets</button>
-            <button type="button" class="chip" data-filter="active7" onclick="setFilter('active7')">Ativos 7d</button>
+      <!-- TAB: OVERVIEW -->
+      <div id="tab-overview">
+        <div class="kpi-grid">
+          <div class="card kpi">
+            <div class="kpi-label">Histórico total</div>
+            <div class="kpi-value" id="kpi-historical">0</div>
+            <div class="kpi-sub" id="kpi-historical-sub">0 ativas + 0 arq.</div>
+          </div>
+          <div class="card kpi">
+            <div class="kpi-label">Ativos (30d)</div>
+            <div class="kpi-value" id="kpi-active30">0</div>
+            <div class="kpi-sub" id="kpi-active7">0 em 7d • 0 em 24h</div>
+          </div>
+          <div class="card kpi">
+            <div class="kpi-label">Acessos totais</div>
+            <div class="kpi-value" id="kpi-logins">0</div>
+            <div class="kpi-sub">Ativos + histórico</div>
+          </div>
+          <div class="card kpi">
+            <div class="kpi-label">Celular / Tablet</div>
+            <div class="kpi-value" id="kpi-devices-split">0 / 0</div>
+            <div class="kpi-sub">Nos últimos 30d</div>
           </div>
         </div>
 
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>ID Anônimo</th>
-                <th>Tipo</th>
-                <th>Versão</th>
-                <th>Aparelho / Android</th>
-                <th>Acessos</th>
-                <th>Último acesso / Expira em</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="rows-body"></tbody>
-          </table>
+        <div class="charts-grid">
+          <div class="card">
+            <h2>Aparelhos (nome comercial)</h2>
+            <div class="bar-list" id="chart-models"></div>
+          </div>
+          <div class="card">
+            <h2>Versões do aplicativo</h2>
+            <div class="bar-list" id="chart-versions"></div>
+          </div>
+          <div class="card">
+            <h2>Versões do Android</h2>
+            <div class="bar-list" id="chart-android"></div>
+          </div>
+          <div class="card">
+            <h2>Tipo de dispositivo</h2>
+            <div class="bar-list" id="chart-device-type"></div>
+          </div>
         </div>
-        <div id="empty-state" class="empty hidden">Nenhum registro ativo encontrado para este filtro.</div>
+      </div>
+
+      <!-- TAB: DEVICES -->
+      <div id="tab-devices" class="hidden">
+        <input id="search-box" class="search-box" type="search" placeholder="Buscar por nome (ex.: S25 Ultra), código, tag ou Android..." oninput="renderDeviceList()" />
+        <div class="chips" id="filter-chips">
+          <button type="button" class="chip active" data-filter="all" onclick="setFilter('all')">Todos (30d)</button>
+          <button type="button" class="chip" data-filter="active7" onclick="setFilter('active7')">Ativos 7d</button>
+          <button type="button" class="chip" data-filter="Celular" onclick="setFilter('Celular')">Celulares</button>
+          <button type="button" class="chip" data-filter="Tablet" onclick="setFilter('Tablet')">Tablets</button>
+          <button type="button" class="chip" data-filter="tagged" onclick="setFilter('tagged')">Com tag</button>
+          <button type="button" class="chip" data-filter="unknown" onclick="setFilter('unknown')">Sem nome comercial</button>
+        </div>
+        <div id="device-list" class="device-list"></div>
+        <div id="empty-state" class="empty hidden">Nenhum registro encontrado para este filtro.</div>
+      </div>
+
+      <!-- TAB: SETTINGS & CUSTOM TAGS -->
+      <div id="tab-settings" class="hidden">
+        <div class="stack">
+          <div class="card">
+            <h2>Adicionar nome de venda / tag manual</h2>
+            <p class="muted" style="margin-bottom:12px;">
+              Mapeie qualquer código (ex.: <code>SM-S938B</code>) para um nome amigável (ex.: <code>Galaxy S25 Ultra</code>). Vale automaticamente em todos os gráficos, listas e CSV!
+            </p>
+            <form id="alias-form" class="stack">
+              <div class="field" style="margin-bottom:0;">
+                <label for="alias-code">Código do modelo</label>
+                <input id="alias-code" type="text" placeholder="Ex.: SM-S938B" required />
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="alias-name">Nome de venda / varejo</label>
+                <input id="alias-name" type="text" placeholder="Ex.: Galaxy S25 Ultra" required />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Salvar nome comercial</button>
+            </form>
+            <div id="custom-aliases-list" class="alias-list"></div>
+          </div>
+
+          <div class="card">
+            <h2>Backup &amp; Exportação</h2>
+            <div class="row-btns">
+              <button type="button" class="btn btn-soft" onclick="exportCsv()">⬇ Exportar CSV</button>
+              <button type="button" class="btn" onclick="exportTagsJson()">📤 Exportar tags</button>
+              <button type="button" class="btn" onclick="document.getElementById('import-tags-file').click()">📥 Importar tags</button>
+              <input id="import-tags-file" type="file" accept="application/json" class="hidden" onchange="importTagsJson(event)" />
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Conta &amp; Sessão</h2>
+            <p class="muted" id="session-info" style="margin-bottom:12px;">Conectado.</p>
+            <div class="row-btns">
+              <button type="button" class="btn btn-danger" onclick="logout(true)">Sair e apagar login salvo</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
+  </div>
+
+  <!-- EDIT TAG / RETAIL NAME SHEET -->
+  <div id="edit-modal" class="sheet-backdrop hidden" onclick="if(event.target===this) closeEditModal()">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+      <div class="sheet-handle"></div>
+      <h3 id="edit-modal-title">Nome comercial e tag</h3>
+      <p class="muted" id="edit-modal-subtitle" style="margin-bottom:14px;"></p>
+      <form id="edit-modal-form" class="stack">
+        <div class="field" style="margin-bottom:0;">
+          <label for="modal-retail-name">Nome de venda (aplica a todo modelo igual)</label>
+          <input id="modal-retail-name" type="text" placeholder="Ex.: Galaxy S25 Ultra" />
+          <small id="modal-auto-hint"></small>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="modal-install-tag">Tag pessoal (só para este aparelho)</label>
+          <input id="modal-install-tag" type="text" placeholder="Ex.: Meu S25U, Colega 1..." />
+        </div>
+        <div class="row-btns" style="margin-top:4px;">
+          <button type="submit" class="btn btn-primary" style="flex:1;">Salvar</button>
+          <button type="button" class="btn" onclick="closeEditModal()">Cancelar</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script>
@@ -304,13 +612,183 @@
     const COLLECTION = "app_telemetry";
     const HISTORY_DOC = "app_stats/history";
     const STORAGE_KEY_API = "sigaa_stats_firebase_api_key";
+    const STORAGE_KEY_EMAIL = "sigaa_stats_admin_email";
     const STORAGE_KEY_SESSION = "sigaa_stats_auth_session";
+    const STORAGE_KEY_REMEMBER = "sigaa_stats_remember_login";
+    const STORAGE_KEY_MODEL_ALIASES = "sigaa_stats_model_aliases_v1";
+    const STORAGE_KEY_INSTALL_TAGS = "sigaa_stats_install_tags_v1";
     const THIRTY_DAYS_MS = 30 * 86_400_000;
+
+    // Dicionário embutido de códigos -> nomes comerciais (varejo)
+    const BUILTIN_DEVICE_NAMES = {
+      // Samsung Galaxy S25 / S24 / S23 / S22 / S21
+      "SM-S938": "Galaxy S25 Ultra",
+      "SM-S937": "Galaxy S25 Edge",
+      "SM-S936": "Galaxy S25+",
+      "SM-S931": "Galaxy S25",
+      "SM-S928": "Galaxy S24 Ultra",
+      "SM-S926": "Galaxy S24+",
+      "SM-S921": "Galaxy S24",
+      "SM-S721": "Galaxy S24 FE",
+      "SM-S918": "Galaxy S23 Ultra",
+      "SM-S916": "Galaxy S23+",
+      "SM-S911": "Galaxy S23",
+      "SM-S711": "Galaxy S23 FE",
+      "SM-S908": "Galaxy S22 Ultra",
+      "SM-S906": "Galaxy S22+",
+      "SM-S901": "Galaxy S22",
+      "SM-G998": "Galaxy S21 Ultra",
+      "SM-G996": "Galaxy S21+",
+      "SM-G991": "Galaxy S21",
+      "SM-G990": "Galaxy S21 FE",
+      "SM-G780": "Galaxy S20 FE",
+      "SM-G781": "Galaxy S20 FE 5G",
+      // Samsung Galaxy Z Fold / Flip
+      "SM-F956": "Galaxy Z Fold6",
+      "SM-F946": "Galaxy Z Fold5",
+      "SM-F936": "Galaxy Z Fold4",
+      "SM-F741": "Galaxy Z Flip6",
+      "SM-F731": "Galaxy Z Flip5",
+      "SM-F721": "Galaxy Z Flip4",
+      // Samsung Galaxy A
+      "SM-A566": "Galaxy A56 5G",
+      "SM-A556": "Galaxy A55 5G",
+      "SM-A546": "Galaxy A54 5G",
+      "SM-A536": "Galaxy A53 5G",
+      "SM-A528": "Galaxy A52s 5G",
+      "SM-A525": "Galaxy A52",
+      "SM-A366": "Galaxy A36 5G",
+      "SM-A356": "Galaxy A35 5G",
+      "SM-A346": "Galaxy A34 5G",
+      "SM-A336": "Galaxy A33 5G",
+      "SM-A325": "Galaxy A32",
+      "SM-A266": "Galaxy A26 5G",
+      "SM-A256": "Galaxy A25 5G",
+      "SM-A245": "Galaxy A24",
+      "SM-A165": "Galaxy A16",
+      "SM-A166": "Galaxy A16 5G",
+      "SM-A155": "Galaxy A15",
+      "SM-A156": "Galaxy A15 5G",
+      "SM-A145": "Galaxy A14",
+      "SM-A146": "Galaxy A14 5G",
+      "SM-A065": "Galaxy A06",
+      "SM-A055": "Galaxy A05",
+      "SM-A057": "Galaxy A05s",
+      // Samsung Galaxy M
+      "SM-M556": "Galaxy M55 5G",
+      "SM-M546": "Galaxy M54 5G",
+      "SM-M536": "Galaxy M53 5G",
+      "SM-M356": "Galaxy M35 5G",
+      "SM-M346": "Galaxy M34 5G",
+      "SM-M156": "Galaxy M15 5G",
+      "SM-M146": "Galaxy M14 5G",
+      // Samsung Galaxy Tab
+      "SM-X920": "Galaxy Tab S10 Ultra",
+      "SM-X926": "Galaxy Tab S10 Ultra 5G",
+      "SM-X820": "Galaxy Tab S10+",
+      "SM-X826": "Galaxy Tab S10+ 5G",
+      "SM-X910": "Galaxy Tab S9 Ultra",
+      "SM-X810": "Galaxy Tab S9+",
+      "SM-X710": "Galaxy Tab S9",
+      "SM-X610": "Galaxy Tab S9 FE+",
+      "SM-X510": "Galaxy Tab S9 FE",
+      "SM-X516": "Galaxy Tab S9 FE 5G",
+      "SM-X210": "Galaxy Tab A9+",
+      "SM-X216": "Galaxy Tab A9+ 5G",
+      "SM-X110": "Galaxy Tab A9",
+      "SM-X115": "Galaxy Tab A9 4G",
+      "SM-X200": "Galaxy Tab A8",
+      "SM-P613": "Galaxy Tab S6 Lite (2022)",
+      "SM-P619": "Galaxy Tab S6 Lite LTE",
+      "SM-P620": "Galaxy Tab S6 Lite (2024)",
+      "SM-P625": "Galaxy Tab S6 Lite (2024) LTE",
+      "SM-T733": "Galaxy Tab S7 FE",
+      "SM-T736": "Galaxy Tab S7 FE 5G",
+      "SM-T870": "Galaxy Tab S7",
+      // Xiaomi / Redmi / Poco mais comuns no Brasil
+      "24090RA29G": "Redmi Note 14 Pro 5G",
+      "24117RN76G": "Redmi Note 14",
+      "2312DRA50G": "Redmi Note 13 Pro 5G",
+      "23129RA5FL": "Redmi Note 13",
+      "23124RA7EO": "Redmi Note 13 4G",
+      "23021RAA2Y": "Redmi Note 12",
+      "2311DRK48G": "POCO X6 Pro",
+      "23122PCD1G": "POCO X6",
+      "23113RKC6G": "POCO F6 Pro",
+      "24069PC21G": "POCO F6",
+      "24049RN28L": "Redmi 13C",
+      "23106RN0DA": "Redmi 13C"
+    };
 
     let allDocs = [];
     let historyStats = { archivedInstalls: 0, archivedLogins: 0, lastPurgeAt: "" };
     let currentFilter = "all";
+    let currentTab = "overview";
     let authSession = null;
+    let editingDoc = null;
+
+    function loadJsonMap(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        const obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === "object") ? obj : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveJsonMap(key, map) {
+      localStorage.setItem(key, JSON.stringify(map));
+    }
+
+    let customModelAliases = loadJsonMap(STORAGE_KEY_MODEL_ALIASES);
+    let installTags = loadJsonMap(STORAGE_KEY_INSTALL_TAGS);
+
+    function extractModelCode(rawModel) {
+      const clean = String(rawModel || "").trim();
+      if (!clean) return "";
+      const smMatch = clean.match(/\b(SM-[A-Z0-9]{4,6})/i);
+      if (smMatch) return smMatch[1].toUpperCase();
+      const parts = clean.split(/\s+/);
+      if (parts.length >= 2 && /^(samsung|xiaomi|redmi|poco|motorola|google|realme|asus)$/i.test(parts[0])) {
+        return parts.slice(1).join(" ").toUpperCase();
+      }
+      return clean.toUpperCase();
+    }
+
+    function resolveDeviceInfo(rawModel) {
+      const raw = String(rawModel || "").trim() || "Desconhecido";
+      const upper = raw.toUpperCase();
+      const codeKey = extractModelCode(raw);
+
+      // 1) Alias manual do usuário (prioridade máxima)
+      const directCustom = customModelAliases[upper] || customModelAliases[codeKey];
+      if (directCustom) {
+        return { name: directCustom, source: "manual", codeKey };
+      }
+
+      // 2) Prefixo manual (ex.: SM-S938 cobre SM-S938B, SM-S938B/DS, etc.)
+      for (const [k, v] of Object.entries(customModelAliases)) {
+        if (k && upper.includes(k.toUpperCase())) {
+          return { name: v, source: "manual", codeKey };
+        }
+      }
+
+      // 3) Dicionário embutido (Samsung/Xiaomi/Poco)
+      for (const [prefix, label] of Object.entries(BUILTIN_DEVICE_NAMES)) {
+        if (upper.includes(prefix)) {
+          return { name: label, source: "auto", codeKey };
+        }
+      }
+
+      // 4) Nomes que já vêm legíveis (ex.: motorola moto g54, Pixel 8)
+      const alreadyFriendly = /\b(galaxy|iphone|ipad|pixel|moto\s+[ge]|edge\s+\d|redmi|poco|xiaomi|zenfone|realme)\b/i.test(raw);
+      return {
+        name: raw.replace(/^samsung\s+/i, "").trim(),
+        source: alreadyFriendly ? "auto" : "unknown",
+        codeKey
+      };
+    }
 
     function esc(v) {
       return String(v ?? "")
@@ -324,7 +802,20 @@
       if (!iso) return "—";
       const d = new Date(iso);
       if (isNaN(d.getTime())) return iso;
-      return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+      return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function fmtRelative(iso) {
+      if (!iso) return "—";
+      const diffMs = Date.now() - new Date(iso).getTime();
+      if (isNaN(diffMs) || diffMs < 0) return fmtDate(iso);
+      const mins = Math.floor(diffMs / 60_000);
+      if (mins < 2) return "agora";
+      if (mins < 60) return `há ${mins} min`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `há ${hrs}h`;
+      const days = Math.floor(hrs / 24);
+      return `há ${days}d`;
     }
 
     function parseFirestoreDoc(doc) {
@@ -349,6 +840,15 @@
       };
     }
 
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.getElementById("tab-overview").classList.toggle("hidden", tab !== "overview");
+      document.getElementById("tab-devices").classList.toggle("hidden", tab !== "devices");
+      document.getElementById("tab-settings").classList.toggle("hidden", tab !== "settings");
+      if (tab === "settings") renderCustomAliases();
+    }
+
     function showAuthError(msg) {
       const el = document.getElementById("auth-error");
       if (!msg) { el.classList.add("hidden"); return; }
@@ -363,14 +863,15 @@
       el.className = kind === "error" ? "alert" : (kind === "ok" ? "alert ok" : "alert info");
     }
 
-    function showRulesHelpBanner() {
-      const el = document.getElementById("rules-help-banner");
-      if (el) el.classList.remove("hidden");
-    }
-
-    function hideRulesHelpBanner() {
-      const el = document.getElementById("rules-help-banner");
-      if (el) el.classList.add("hidden");
+    function saveSession(session, remember) {
+      localStorage.setItem(STORAGE_KEY_REMEMBER, remember ? "1" : "0");
+      if (remember) {
+        localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(session));
+        sessionStorage.removeItem(STORAGE_KEY_SESSION);
+      } else {
+        sessionStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(session));
+        localStorage.removeItem(STORAGE_KEY_SESSION);
+      }
     }
 
     async function refreshIdTokenIfNeeded() {
@@ -388,7 +889,8 @@
       authSession.idToken = data.id_token;
       authSession.refreshToken = data.refresh_token || authSession.refreshToken;
       authSession.expiresAt = Date.now() + (parseInt(data.expires_in, 10) || 3600) * 1000;
-      sessionStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(authSession));
+      const remember = localStorage.getItem(STORAGE_KEY_REMEMBER) !== "0";
+      saveSession(authSession, remember);
       return true;
     }
 
@@ -398,9 +900,10 @@
       const apiKey = document.getElementById("api-key").value.trim();
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
+      const remember = document.getElementById("remember-login").checked;
       const btn = document.getElementById("btn-login");
       btn.disabled = true;
-      btn.textContent = "Autenticando...";
+      btn.textContent = "Entrando...";
       try {
         const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`, {
           method: "POST",
@@ -409,17 +912,17 @@
         });
         const data = await res.json();
         if (!res.ok) {
-          const code = data?.error?.message || "Erro ao autenticar.";
-          throw new Error(`Falha no login (${code}). Verifique a Web API Key, o e-mail e a senha.`);
+          throw new Error(`Falha no login (${data?.error?.message || "erro"}). Verifique API Key, e-mail e senha.`);
         }
         localStorage.setItem(STORAGE_KEY_API, apiKey);
+        localStorage.setItem(STORAGE_KEY_EMAIL, email);
         authSession = {
           email: data.email,
           idToken: data.idToken,
           refreshToken: data.refreshToken,
           expiresAt: Date.now() + (parseInt(data.expiresIn, 10) || 3600) * 1000
         };
-        sessionStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(authSession));
+        saveSession(authSession, remember);
         enterDashboard();
       } catch (err) {
         showAuthError(err.message || "Não foi possível entrar.");
@@ -433,28 +936,29 @@
       document.getElementById("auth-section").classList.add("hidden");
       document.getElementById("dashboard-section").classList.remove("hidden");
       document.getElementById("btn-refresh").classList.remove("hidden");
-      document.getElementById("btn-export").classList.remove("hidden");
       document.getElementById("btn-logout").classList.remove("hidden");
+      document.getElementById("session-info").textContent = `Conectado como ${authSession?.email || "admin"} (${localStorage.getItem(STORAGE_KEY_REMEMBER) !== "0" ? "login salvo neste aparelho" : "sessão temporária"}).`;
       loadTelemetry();
     }
 
-    function logout() {
+    function logout(clearSavedKey = false) {
       authSession = null;
       allDocs = [];
       sessionStorage.removeItem(STORAGE_KEY_SESSION);
+      localStorage.removeItem(STORAGE_KEY_SESSION);
+      if (clearSavedKey) {
+        localStorage.removeItem(STORAGE_KEY_API);
+        localStorage.removeItem(STORAGE_KEY_EMAIL);
+      }
       document.getElementById("dashboard-section").classList.add("hidden");
       document.getElementById("auth-section").classList.remove("hidden");
       document.getElementById("btn-refresh").classList.add("hidden");
-      document.getElementById("btn-export").classList.add("hidden");
       document.getElementById("btn-logout").classList.add("hidden");
     }
 
     async function loadHistoryDoc() {
       const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${HISTORY_DOC}`;
       const res = await fetch(url, { headers: { "Authorization": `Bearer ${authSession.idToken}` } });
-      if (res.status === 404) {
-        return { archivedInstalls: 0, archivedLogins: 0, lastPurgeAt: "" };
-      }
       if (!res.ok) return { archivedInstalls: 0, archivedLogins: 0, lastPurgeAt: "" };
       const doc = await res.json();
       const f = doc.fields || {};
@@ -467,20 +971,19 @@
 
     async function saveHistoryDoc(nextHistory) {
       const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${HISTORY_DOC}`;
-      const payload = {
-        fields: {
-          archivedInstalls: { integerValue: String(nextHistory.archivedInstalls) },
-          archivedLogins: { integerValue: String(nextHistory.archivedLogins) },
-          lastPurgeAt: { stringValue: nextHistory.lastPurgeAt }
-        }
-      };
       await fetch(url, {
         method: "PATCH",
         headers: {
           "Authorization": `Bearer ${authSession.idToken}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+          fields: {
+            archivedInstalls: { integerValue: String(nextHistory.archivedInstalls) },
+            archivedLogins: { integerValue: String(nextHistory.archivedLogins) },
+            lastPurgeAt: { stringValue: nextHistory.lastPurgeAt }
+          }
+        })
       });
     }
 
@@ -511,11 +1014,12 @@
     }
 
     async function loadTelemetry() {
-      hideRulesHelpBanner();
-      showDashAlert("Carregando estatísticas anônimas do Firestore...", "info");
+      const icon = document.getElementById("refresh-icon");
+      icon.classList.add("spinning");
+      showDashAlert("Atualizando estatísticas...", "info");
       try {
         const ok = await refreshIdTokenIfNeeded();
-        if (!ok) { logout(); showAuthError("Sessão expirada. Entre novamente."); return; }
+        if (!ok) { logout(false); showAuthError("Sessão expirada. Entre novamente."); return; }
 
         historyStats = await loadHistoryDoc();
 
@@ -524,20 +1028,10 @@
         do {
           const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${COLLECTION}?pageSize=200` +
             (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "");
-          const res = await fetch(url, {
-            headers: { "Authorization": `Bearer ${authSession.idToken}` }
-          });
+          const res = await fetch(url, { headers: { "Authorization": `Bearer ${authSession.idToken}` } });
           const data = await res.json();
           if (!res.ok) {
-            const msg = data?.error?.message || `HTTP ${res.status}`;
-            if (res.status === 404) {
-              throw new Error("Banco Cloud Firestore ainda não foi criado no projeto sigaa-8ee0a. Crie em Firebase Console → Firestore Database.");
-            }
-            if (res.status === 403 || msg.includes("insufficient permissions")) {
-              showRulesHelpBanner();
-              throw new Error("Seu login e sua Web API Key funcionaram! Falta apenas publicar o arquivo firestore.rules atualizado na aba Regras do Firestore.");
-            }
-            throw new Error(`Erro ao ler Firestore: ${msg}`);
+            throw new Error(data?.error?.message || `Erro HTTP ${res.status}`);
           }
           if (Array.isArray(data.documents)) {
             for (const doc of data.documents) collected.push(parseFirestoreDoc(doc));
@@ -545,7 +1039,6 @@
           pageToken = data.nextPageToken || "";
         } while (pageToken);
 
-        // Retenção de 30 dias: arquiva apenas a contagem numérica e apaga metadados expirados
         const now = Date.now();
         const expired = [];
         const active = [];
@@ -557,21 +1050,21 @@
           else active.push(d);
         }
 
-        let purged = 0;
-        if (expired.length > 0) {
-          purged = await purgeExpiredDocs(expired);
-        }
-
+        const purged = expired.length > 0 ? await purgeExpiredDocs(expired) : 0;
         active.sort((a, b) => (b.lastSeenAt || "").localeCompare(a.lastSeenAt || ""));
         allDocs = active;
+
         if (purged > 0) {
-          showDashAlert(`Limpeza automática de 30 dias: ${purged} registro(s) expirado(s) removido(s) e somado(s) ao total histórico.`, "ok");
+          showDashAlert(`${purged} registro(s) >30d arquivado(s) no histórico.`, "ok");
         } else {
           showDashAlert("");
         }
-        renderDashboard();
+        document.getElementById("topbar-sub").textContent = `Atualizado ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} • ${active.length} ativo(s)`;
+        renderAll();
       } catch (err) {
-        showDashAlert(err.message || "Falha ao carregar dados.", "error");
+        showDashAlert(`Erro: ${err.message}`, "error");
+      } finally {
+        icon.classList.remove("spinning");
       }
     }
 
@@ -596,7 +1089,7 @@
       }).join("");
     }
 
-    function renderDashboard() {
+    function renderAll() {
       const now = Date.now();
       const dayMs = 86_400_000;
       const activeTotal = allDocs.length;
@@ -609,16 +1102,19 @@
       const tablets = allDocs.filter(d => d.deviceType === "Tablet").length;
 
       document.getElementById("kpi-historical").textContent = histTotal;
-      document.getElementById("kpi-historical-sub").textContent = `${activeTotal} ativas (30d) + ${historyStats.archivedInstalls || 0} arquivadas`;
+      document.getElementById("kpi-historical-sub").textContent = `${activeTotal} ativas + ${historyStats.archivedInstalls || 0} arq.`;
       document.getElementById("kpi-active30").textContent = activeTotal;
-      document.getElementById("kpi-active7").textContent = `${active7} nos últimos 7d • ${active24} em 24h`;
+      document.getElementById("kpi-active7").textContent = `${active7} em 7d • ${active24} em 24h`;
       document.getElementById("kpi-logins").textContent = totalLogins;
       document.getElementById("kpi-devices-split").textContent = `${phones} / ${tablets}`;
 
+      const modelMap = {};
       const typeMap = {};
       const verMap = {};
       const androidMap = {};
       for (const d of allDocs) {
+        const info = resolveDeviceInfo(d.deviceModel);
+        modelMap[info.name] = (modelMap[info.name] || 0) + 1;
         const tKey = d.deviceType === "Tablet" ? "Tablet" : "Celular";
         typeMap[tKey] = (typeMap[tKey] || 0) + 1;
         const vKey = `v${d.appVersion}`;
@@ -626,56 +1122,156 @@
         const aKey = (d.androidVersion || "Desconhecido").replace(/\s*\(API.*\)/, "");
         androidMap[aKey] = (androidMap[aKey] || 0) + 1;
       }
+      renderBars("chart-models", modelMap, activeTotal);
       renderBars("chart-device-type", typeMap, activeTotal);
       renderBars("chart-versions", verMap, activeTotal);
       renderBars("chart-android", androidMap, activeTotal);
-      renderTable();
+      renderDeviceList();
+      if (currentTab === "settings") renderCustomAliases();
     }
 
     function setFilter(filter) {
       currentFilter = filter;
-      document.querySelectorAll("#filter-chips .chip").forEach(c => {
-        c.classList.toggle("active", c.dataset.filter === filter);
-      });
-      renderTable();
+      document.querySelectorAll("#filter-chips .chip").forEach(c => c.classList.toggle("active", c.dataset.filter === filter));
+      renderDeviceList();
     }
 
-    function renderTable() {
+    function renderDeviceList() {
       const q = (document.getElementById("search-box").value || "").trim().toLowerCase();
       const now = Date.now();
       const filtered = allDocs.filter(d => {
+        const info = resolveDeviceInfo(d.deviceModel);
+        const tag = installTags[d.installId] || "";
         if (currentFilter === "Celular" && d.deviceType === "Tablet") return false;
         if (currentFilter === "Tablet" && d.deviceType !== "Tablet") return false;
         if (currentFilter === "active7" && (!d.lastSeenAt || (now - new Date(d.lastSeenAt).getTime()) > 7 * 86_400_000)) return false;
+        if (currentFilter === "tagged" && !tag && info.source !== "manual") return false;
+        if (currentFilter === "unknown" && info.source !== "unknown") return false;
         if (!q) return true;
-        const hay = `${d.deviceType} ${d.deviceModel} ${d.androidVersion} ${d.appVersion} ${d.installId}`.toLowerCase();
+        const hay = `${info.name} ${d.deviceModel} ${tag} ${d.deviceType} ${d.androidVersion} v${d.appVersion} ${d.installId}`.toLowerCase();
         return hay.includes(q);
       });
 
-      const tbody = document.getElementById("rows-body");
+      const listEl = document.getElementById("device-list");
       const empty = document.getElementById("empty-state");
       if (!filtered.length) {
-        tbody.innerHTML = "";
+        listEl.innerHTML = "";
         empty.classList.remove("hidden");
         return;
       }
       empty.classList.add("hidden");
-      tbody.innerHTML = filtered.map(d => {
+      listEl.innerHTML = filtered.map(d => {
         const isTablet = d.deviceType === "Tablet";
+        const info = resolveDeviceInfo(d.deviceModel);
+        const tag = installTags[d.installId] || "";
+        const showRawCode = info.name.toLowerCase() !== d.deviceModel.toLowerCase();
         return `
-          <tr>
-            <td><code>${esc(d.installId.slice(0, 8))}…</code></td>
-            <td><span class="pill ${isTablet ? "pill-tablet" : "pill-phone"}">${isTablet ? "Tablet" : "Celular"}</span></td>
-            <td><span class="pill pill-ver">v${esc(d.appVersion)}</span><div class="muted">#${d.versionCode}</div></td>
-            <td><div>${esc(d.deviceModel)}</div><div class="muted">${esc(d.androidVersion)}</div></td>
-            <td><strong>${d.loginCount}</strong></td>
-            <td><div>${esc(fmtDate(d.lastSeenAt))}</div><div class="muted">Expira: ${esc(fmtDate(d.expiresAt))}</div></td>
-            <td>
+          <article class="device-card">
+            <div class="device-head">
+              <div class="device-title-wrap">
+                <div class="device-name">${esc(info.name)}</div>
+                ${showRawCode ? `<div class="device-raw">${esc(d.deviceModel)}</div>` : `<div class="device-raw">ID ${esc(d.installId.slice(0, 8))}…</div>`}
+              </div>
+              <span class="pill ${isTablet ? "pill-tablet" : "pill-phone"}">${isTablet ? "Tablet" : "Celular"}</span>
+            </div>
+
+            <div class="pill-row">
+              <span class="pill pill-ver">v${esc(d.appVersion)}</span>
+              <span class="pill pill-ver">${esc(d.androidVersion.replace(/\s*\(API.*\)/, ""))}</span>
+              ${tag ? `<span class="pill pill-tag">🏷️ ${esc(tag)}</span>` : ""}
+              ${info.source === "manual" ? `<span class="pill pill-tag">Nome manual</span>` : ""}
+            </div>
+
+            <div class="device-meta">
+              <div><span>Acessos</span><strong>${d.loginCount}</strong></div>
+              <div><span>Último acesso</span><strong>${esc(fmtRelative(d.lastSeenAt))}</strong></div>
+              <div><span>Data</span><strong>${esc(fmtDate(d.lastSeenAt))}</strong></div>
+              <div><span>Expira (30d)</span><strong>${esc(fmtDate(d.expiresAt))}</strong></div>
+            </div>
+
+            <div class="device-actions">
+              <button type="button" class="btn btn-sm btn-soft" onclick="openEditModal('${esc(d.installId)}')">✏️ Nome / Tag</button>
               <button type="button" class="btn btn-sm btn-danger" onclick="deleteEntry('${esc(d.installId)}')">Excluir</button>
-            </td>
-          </tr>
+            </div>
+          </article>
         `;
       }).join("");
+    }
+
+    function openEditModal(installId) {
+      const doc = allDocs.find(d => d.installId === installId);
+      if (!doc) return;
+      editingDoc = doc;
+      const info = resolveDeviceInfo(doc.deviceModel);
+      document.getElementById("edit-modal-subtitle").textContent = `Código recebido: ${doc.deviceModel} • ID ${doc.installId.slice(0, 8)}…`;
+      document.getElementById("modal-retail-name").value = customModelAliases[info.codeKey] || (info.source === "manual" ? info.name : "");
+      document.getElementById("modal-auto-hint").textContent = info.source === "auto" ? `Detectado automaticamente: ${info.name}` : `Chave de alias sugerida: ${info.codeKey}`;
+      document.getElementById("modal-install-tag").value = installTags[doc.installId] || "";
+      document.getElementById("edit-modal").classList.remove("hidden");
+    }
+
+    function closeEditModal() {
+      editingDoc = null;
+      document.getElementById("edit-modal").classList.add("hidden");
+    }
+
+    document.getElementById("edit-modal-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!editingDoc) return;
+      const info = resolveDeviceInfo(editingDoc.deviceModel);
+      const retailName = document.getElementById("modal-retail-name").value.trim();
+      const personalTag = document.getElementById("modal-install-tag").value.trim();
+
+      if (retailName) {
+        customModelAliases[info.codeKey] = retailName;
+      } else {
+        delete customModelAliases[info.codeKey];
+      }
+      if (personalTag) {
+        installTags[editingDoc.installId] = personalTag;
+      } else {
+        delete installTags[editingDoc.installId];
+      }
+      saveJsonMap(STORAGE_KEY_MODEL_ALIASES, customModelAliases);
+      saveJsonMap(STORAGE_KEY_INSTALL_TAGS, installTags);
+      closeEditModal();
+      renderAll();
+    });
+
+    document.getElementById("alias-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const code = document.getElementById("alias-code").value.trim().toUpperCase();
+      const name = document.getElementById("alias-name").value.trim();
+      if (!code || !name) return;
+      customModelAliases[code] = name;
+      saveJsonMap(STORAGE_KEY_MODEL_ALIASES, customModelAliases);
+      document.getElementById("alias-code").value = "";
+      document.getElementById("alias-name").value = "";
+      renderAll();
+    });
+
+    function removeAlias(code) {
+      delete customModelAliases[code];
+      saveJsonMap(STORAGE_KEY_MODEL_ALIASES, customModelAliases);
+      renderAll();
+    }
+
+    function renderCustomAliases() {
+      const el = document.getElementById("custom-aliases-list");
+      const entries = Object.entries(customModelAliases).sort((a, b) => a[0].localeCompare(b[0]));
+      if (!entries.length) {
+        el.innerHTML = `<div class="muted" style="margin-top:8px;">Nenhum nome manual salvo ainda. Os modelos Samsung/Xiaomi mais comuns já são resolvidos automaticamente!</div>`;
+        return;
+      }
+      el.innerHTML = entries.map(([code, name]) => `
+        <div class="alias-row">
+          <div>
+            <strong>${esc(name)}</strong><br/>
+            <code>${esc(code)}</code>
+          </div>
+          <button type="button" class="btn btn-sm btn-danger" onclick="removeAlias('${esc(code)}')">Remover</button>
+        </div>
+      `).join("");
     }
 
     async function deleteEntry(installId) {
@@ -689,32 +1285,76 @@
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         allDocs = allDocs.filter(d => d.installId !== installId);
-        renderDashboard();
+        renderAll();
       } catch (err) {
         showDashAlert(`Erro ao excluir registro: ${err.message}`, "error");
       }
     }
 
     function exportCsv() {
-      const headers = ["installId", "deviceType", "appVersion", "versionCode", "deviceModel", "androidVersion", "loginCount", "firstSeenAt", "lastSeenAt", "expiresAt"];
+      const headers = ["installId", "retailName", "customTag", "deviceType", "appVersion", "versionCode", "deviceModel", "androidVersion", "loginCount", "firstSeenAt", "lastSeenAt", "expiresAt"];
       const csvRows = [headers.join(",")];
       for (const d of allDocs) {
-        csvRows.push(headers.map(h => `"${String(d[h] ?? "").replace(/"/g, '""')}"`).join(","));
+        const info = resolveDeviceInfo(d.deviceModel);
+        const row = {
+          ...d,
+          retailName: info.name,
+          customTag: installTags[d.installId] || ""
+        };
+        csvRows.push(headers.map(h => `"${String(row[h] ?? "").replace(/"/g, '""')}"`).join(","));
       }
       const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `sigaa-unir-stats-anon-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `sigaa-stats-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
+    }
+
+    function exportTagsJson() {
+      const payload = { modelAliases: customModelAliases, installTags };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `sigaa-stats-tags-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+
+    function importTagsJson(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
+          if (parsed.modelAliases && typeof parsed.modelAliases === "object") {
+            customModelAliases = { ...customModelAliases, ...parsed.modelAliases };
+            saveJsonMap(STORAGE_KEY_MODEL_ALIASES, customModelAliases);
+          }
+          if (parsed.installTags && typeof parsed.installTags === "object") {
+            installTags = { ...installTags, ...parsed.installTags };
+            saveJsonMap(STORAGE_KEY_INSTALL_TAGS, installTags);
+          }
+          showDashAlert("Tags e nomes comerciais importados!", "ok");
+          renderAll();
+        } catch (_) {
+          showDashAlert("Arquivo JSON inválido.", "error");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
     }
 
     (function init() {
       const savedKey = localStorage.getItem(STORAGE_KEY_API);
+      const savedEmail = localStorage.getItem(STORAGE_KEY_EMAIL);
       if (savedKey) document.getElementById("api-key").value = savedKey;
-      const savedSession = sessionStorage.getItem(STORAGE_KEY_SESSION);
-      if (savedSession) {
+      if (savedEmail) document.getElementById("email").value = savedEmail;
+      document.getElementById("remember-login").checked = localStorage.getItem(STORAGE_KEY_REMEMBER) !== "0";
+
+      const rawSession = localStorage.getItem(STORAGE_KEY_SESSION) || sessionStorage.getItem(STORAGE_KEY_SESSION);
+      if (rawSession) {
         try {
-          authSession = JSON.parse(savedSession);
+          authSession = JSON.parse(rawSession);
           enterDashboard();
         } catch (_) {}
       }
