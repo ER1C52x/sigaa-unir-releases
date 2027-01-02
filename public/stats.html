@@ -1190,13 +1190,29 @@
             </div>
 
             <div class="device-actions">
-              <button type="button" class="btn btn-sm btn-soft" onclick="openEditModal('${esc(d.installId)}')">✏️ Nome / Tag</button>
-              <button type="button" class="btn btn-sm btn-danger" onclick="deleteEntry('${esc(d.installId)}')">Excluir</button>
+              <button type="button" class="btn btn-sm btn-soft" data-action="edit" data-id="${esc(d.installId)}">✏️ Nome / Tag</button>
+              <button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="${esc(d.installId)}">Excluir</button>
             </div>
           </article>
         `;
       }).join("");
     }
+
+    document.getElementById("device-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const id = btn.dataset.id;
+      if (!id) return;
+      if (btn.dataset.action === "edit") openEditModal(id);
+      else if (btn.dataset.action === "delete") deleteEntry(id);
+    });
+
+    document.getElementById("custom-aliases-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-remove-alias]");
+      if (!btn) return;
+      const code = btn.dataset.removeAlias;
+      if (code) removeAlias(code);
+    });
 
     function openEditModal(installId) {
       const doc = allDocs.find(d => d.installId === installId);
@@ -1269,7 +1285,7 @@
             <strong>${esc(name)}</strong><br/>
             <code>${esc(code)}</code>
           </div>
-          <button type="button" class="btn btn-sm btn-danger" onclick="removeAlias('${esc(code)}')">Remover</button>
+          <button type="button" class="btn btn-sm btn-danger" data-remove-alias="${esc(code)}">Remover</button>
         </div>
       `).join("");
     }

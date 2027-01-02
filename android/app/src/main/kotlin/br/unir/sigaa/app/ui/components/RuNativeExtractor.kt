@@ -279,7 +279,13 @@ fun RuNativeDataExtractor(
                         override fun shouldOverrideUrlLoading(
                             view: WebView?,
                             request: WebResourceRequest?,
-                        ): Boolean = false
+                        ): Boolean {
+                            val u = request?.url ?: return true
+                            val host = u.host?.lowercase().orEmpty()
+                            val allowed = u.scheme.equals("https", ignoreCase = true) &&
+                                (host == "ru.unir.br" || host == "sigaa.unir.br")
+                            return !allowed
+                        }
 
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                             if (url != null && url.startsWith("https://ru.unir.br", ignoreCase = true)) {
@@ -488,7 +494,13 @@ fun RuNativeDataExtractor(
                         override fun shouldOverrideUrlLoading(
                             view: WebView?,
                             request: WebResourceRequest?,
-                        ): Boolean = false
+                        ): Boolean {
+                            val u = request?.url ?: return true
+                            val host = u.host?.lowercase().orEmpty()
+                            val allowed = u.scheme.equals("https", ignoreCase = true) &&
+                                (host == "ru.unir.br" || host == "sigaa.unir.br")
+                            return !allowed
+                        }
 
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                             if (url != null && url.startsWith("https://ru.unir.br", ignoreCase = true)) {
@@ -548,8 +560,8 @@ private fun seedRuCookies(sessionCookieHeader: String) {
         sessionCookieHeader.split(";").forEach { part ->
             val trimmed = part.trim()
             if (trimmed.isNotBlank()) {
-                cm.setCookie("https://ru.unir.br", "$trimmed; Path=/")
-                cm.setCookie("https://sigaa.unir.br", "$trimmed; Path=/")
+                cm.setCookie("https://ru.unir.br", "$trimmed; Path=/; Secure")
+                cm.setCookie("https://sigaa.unir.br", "$trimmed; Path=/; Secure")
             }
         }
         cm.flush()
@@ -562,10 +574,12 @@ private fun createConfiguredRuWebView(ctx: android.content.Context): WebView {
         setBackgroundColor(AndroidColor.TRANSPARENT)
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
         settings.loadWithOverviewMode = true
         settings.useWideViewPort = true
         settings.loadsImagesAutomatically = true
-        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
         settings.userAgentString =
             "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)

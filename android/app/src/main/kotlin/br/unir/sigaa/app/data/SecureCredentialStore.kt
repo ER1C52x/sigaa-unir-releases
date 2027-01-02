@@ -20,6 +20,7 @@ object SecureCredentialStore {
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val GCM_TAG_BITS = 128
 
+    @Synchronized
     private fun getOrCreateKey(): SecretKey {
         val ks = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
         (ks.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
@@ -49,7 +50,7 @@ object SecureCredentialStore {
             System.arraycopy(iv, 0, combined, 1, iv.size)
             System.arraycopy(encrypted, 0, combined, 1 + iv.size, encrypted.size)
             "ENCv1:" + Base64.encodeToString(combined, Base64.NO_WRAP)
-        }.getOrDefault(plainText)
+        }.getOrDefault("")
     }
 
     fun decrypt(stored: String): String {

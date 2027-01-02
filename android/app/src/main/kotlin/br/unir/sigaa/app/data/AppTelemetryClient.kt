@@ -78,7 +78,7 @@ object AppTelemetryClient {
             val newCount = (prefs.telemetryLoginCount + 1).coerceIn(1, 1_000_000)
             prefs.telemetryLoginCount = newCount
 
-            val safeVersion = appVersion.trim().ifBlank { "4.12.1" }.take(24)
+            val safeVersion = appVersion.trim().ifBlank { "4.12.2" }.take(24)
             val safeVersionCode = versionCode.coerceIn(1, 99_999)
             val deviceType = detectDeviceType(context)
 

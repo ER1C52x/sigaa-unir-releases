@@ -161,13 +161,31 @@ fun RuEmbeddedWebView(
                         override fun shouldOverrideUrlLoading(
                             view: WebView?,
                             request: WebResourceRequest?,
-                        ): Boolean = false
+                        ): Boolean {
+                            val reqUri = request?.url ?: return false
+                            val host = reqUri.host?.lowercase().orEmpty()
+                            val isHttpsUnir = reqUri.scheme.equals("https", ignoreCase = true) &&
+                                (host == "unir.br" || host.endsWith(".unir.br"))
+                            if (isHttpsUnir) return false
+                            // Abre links externos fora da WebView autenticada para não expor cookies da UNIR
+                            runCatching {
+                                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, reqUri).apply {
+                                    addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                ctx.startActivity(intent)
+                            }
+                            return true
+                        }
 
                         override fun onPageFinished(view: WebView?, loadedUrl: String?) {
                             isLoading = false
                             val current = loadedUrl.orEmpty()
+                            val parsedUri = runCatching { android.net.Uri.parse(current) }.getOrNull()
+                            val isExactRuHost = parsedUri?.scheme.equals("https", ignoreCase = true) &&
+                                parsedUri?.host.equals("ru.unir.br", ignoreCase = true)
                             if (!autoLoginAttempted &&
-                                current.contains("ru.unir.br", ignoreCase = true) &&
+                                isExactRuHost &&
                                 sigaaUsername.isNotBlank() &&
                                 sigaaPassword.isNotBlank()
                             ) {
@@ -218,9 +236,9 @@ private fun injectSigaaCookies(sessionCookieHeader: String) {
         sessionCookieHeader.split(";").forEach { part ->
             val trimmed = part.trim()
             if (trimmed.isNotBlank()) {
-                cm.setCookie("https://sigaa.unir.br", "$trimmed; Path=/")
-                cm.setCookie("https://sipac.unir.br", "$trimmed; Path=/")
-                cm.setCookie("https://ru.unir.br", "$trimmed; Path=/")
+                cm.setCookie("https://sigaa.unir.br", "$trimmed; Path=/; Secure")
+                cm.setCookie("https://sipac.unir.br", "$trimmed; Path=/; Secure")
+                cm.setCookie("https://ru.unir.br", "$trimmed; Path=/; Secure")
             }
         }
         cm.flush()
@@ -231,6 +249,9 @@ private fun injectSigaaCookies(sessionCookieHeader: String) {
 private fun WebView.configureStandardSettings() {
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
+    settings.allowFileAccess = false
+    settings.allowContentAccess = false
+    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
     settings.builtInZoomControls = true
     settings.displayZoomControls = false
     settings.loadWithOverviewMode = true

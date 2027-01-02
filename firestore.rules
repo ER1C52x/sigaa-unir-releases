@@ -20,10 +20,10 @@ rules_version = '2';
 //         cannot enumerate or probe installIds; a random 122-bit UUIDv4 acts as an unguessable
 //         capability token allowing clean opt-out self-deletion.
 //   - Private Web Stats Panel (Firebase Auth Email/Password or Google sign-in):
-//       * full read (get/list/query) and delete access for authenticated non-anonymous admins.
-//       * NOTE: Accounts created manually in Firebase Console may have email_verified == false;
-//         ensure public self-registration is disabled in Firebase Auth, or further harden isAdmin()
-//         with custom claims / an explicit UID or email allowlist before broad production rollout.
+//       * full read (get/list/query) and delete access strictly restricted to the project owner's
+//         allowlisted email (`ericrenan714@gmail.com`) via Email/Password or Google sign-in.
+//       * NOTE: The owner's account was created manually in Firebase Console, so `email_verified`
+//         is intentionally not required for compatibility with Console-created email/password accounts.
 //
 // Fields on app_telemetry/{installId} (exact 10 required on BOTH create and update; no extra fields):
 //   - installId:      string    (required, immutable, must equal {installId}, ^[a-zA-Z0-9_-]{8,64}$)
@@ -63,10 +63,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Check if the authenticated caller is a non-anonymous admin
-    // (Email/Password or Google sign-in; supports Console-created accounts with email_verified == false)
+    // Check if the authenticated caller is the project owner admin
+    // (explicit email allowlist + Email/Password or Google sign-in; supports Console-created accounts with email_verified == false)
     function isAdmin() {
       return isAuthenticated() &&
+             'email' in request.auth.token &&
+             request.auth.token.email == 'ericrenan714@gmail.com' &&
              'firebase' in request.auth.token &&
              'sign_in_provider' in request.auth.token.firebase &&
              (request.auth.token.firebase.sign_in_provider == 'password' ||

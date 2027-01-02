@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -14,8 +16,8 @@ android {
         applicationId = "br.unir.sigaa.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 32
-        versionName = "4.12.1"
+        versionCode = 33
+        versionName = "4.12.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -27,11 +29,20 @@ android {
     signingConfigs {
         create("release") {
             val ks = rootProject.file("sigaa-release.keystore")
-            if (ks.exists()) {
+            val localPropsFile = rootProject.file("local.properties")
+            val localProps = Properties().apply {
+                if (localPropsFile.exists()) {
+                    localPropsFile.inputStream().use { load(it) }
+                }
+            }
+            val ksPass = System.getenv("SIGAA_KS_PASS")
+                ?.takeIf { it.isNotBlank() }
+                ?: localProps.getProperty("sigaa.ks.pass")?.takeIf { it.isNotBlank() }
+            if (ks.exists() && !ksPass.isNullOrBlank()) {
                 storeFile = ks
-                storePassword = System.getenv("SIGAA_KS_PASS") ?: "sigaaunir2026"
+                storePassword = ksPass
                 keyAlias = "sigaaunir"
-                keyPassword = System.getenv("SIGAA_KS_PASS") ?: "sigaaunir2026"
+                keyPassword = ksPass
             }
         }
     }
@@ -41,7 +52,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             val releaseSigning = signingConfigs.findByName("release")
-            signingConfig = if (releaseSigning?.storeFile?.exists() == true) {
+            signingConfig = if (releaseSigning?.storeFile?.exists() == true && !releaseSigning.storePassword.isNullOrBlank()) {
                 releaseSigning
             } else {
                 signingConfigs.getByName("debug")
